@@ -19,9 +19,8 @@ not changed. All demo files are in `local-stack` and `pwd-integration`.
 From the workspace root, with Docker Desktop running:
 
 ```sh
-uv venv --python 3.12 .venv-pwd
-uv pip install --python .venv-pwd/bin/python -e 'pwd-integration[platform]' pytest
-.venv-pwd/bin/python local-stack/init_env.py  # once; preserves existing credentials
+uv sync --project pwd-integration --locked --extra platform --python 3.12
+pwd-integration/.venv/bin/python local-stack/init_env.py  # once; preserves existing credentials
 
 docker build -t simstack-pwd-demo-server -f local-stack/Dockerfile.server .
 docker build -t simstack-pwd-demo-ui \
@@ -123,9 +122,9 @@ publishes its PNG and EOS JSON through FileStack/S3.
 Run the first two without the platform services, still inside the uv environment:
 
 ```sh
-.venv-pwd/bin/python -m pwd_simstack.cli arithmetic --output local-stack/results
-.venv-pwd/bin/python -m pwd_simstack.cli ev --output local-stack/results
-MPLCONFIGDIR=/tmp/pwd-mpl .venv-pwd/bin/python -m pytest pwd-integration/tests -q
+pwd-integration/.venv/bin/python -m pwd_simstack.cli arithmetic --output local-stack/results
+pwd-integration/.venv/bin/python -m pwd_simstack.cli ev --output local-stack/results
+MPLCONFIGDIR=/tmp/pwd-mpl pwd-integration/.venv/bin/python -m pytest pwd-integration/tests -q
 ```
 
 ## Quantum ESPRESSO route
@@ -197,4 +196,3 @@ steps; they should not be claimed as tested by this demo.
 Bibliographic correction: Janssen et al., *A python workflow definition for
 computational materials design*, **Digital Discovery** 4 (2025), 3149–3161,
 DOI https://doi.org/10.1039/D5DD00231A (not Scientific Reports).
-
