@@ -121,7 +121,12 @@ the child changed itself (HTTP 409, the parent does not hold the child's claim).
   validated.
 - The dataset node (`pwd_ev_dataset`) still uses the single-task route.
 - PWD 0.1.0 static DAGs only; return values must be JSON-serialisable.
-- Tested here: graph scheduling, QE graph shape/concurrency with a fake
-  executor, environment launching with a fake micromamba, equivalence with the
-  single-process engine (`pwd-integration/tests/test_expanded.py`). Not yet run:
-  the Docker build and the SimStack nodes in the live stack.
+- Local tests cover graph scheduling, QE graph shape/concurrency with a fake
+  executor, environment launching with a fake micromamba, and equivalence with
+  the single-process engine (`pwd-integration/tests/test_expanded.py`). The
+  previous session also recorded image builds and live arithmetic, EMT, QE and
+  dataset runs; see [the validation record](VALIDATION.md#v03-expanded-mode-checks-8-november-2026-scriptsdemosh-run---envs---expanded---qe).
+- Cancelling a scheduler coroutine does not terminate a function subprocess
+  already launched through `asyncio.to_thread`. Such calls can continue until
+  completion or their per-function timeout. Immediate cancellation propagation
+  to those subprocesses remains future work.

@@ -72,3 +72,9 @@ Interactive result views: `pwd_ev_expanded`, `pwd_ev_case` and the EOS fit store
 `ChartArtifactModel` (PWD samples + Birch–Murnaghan fit). A five-material
 `pwd_ev_dataset` run (`run --envs --dataset`) stored a comparison chart, which the UI
 renders in the task's Results section (5 materials, toggleable series, export).
+
+## Review on 9 November 2026
+
+Re-ran the local adapter suite in its uv-managed environment: **27 passed**.
+The commit diff passed `git diff --check`. Live Docker runs listed above were
+recorded by the previous session and were not repeated in this review.
