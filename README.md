@@ -110,23 +110,6 @@ requiring a hosted workflow repository. A production deployment should publish
 versioned workflows through SimStack's repository-registration and API Runner
 preparation mechanism.
 
-## Share this local repository
-
-A Git bundle contains the demo repository's committed code, documentation and
-source pins. It does not include credentials or upstream repository histories:
-
-```sh
-# Sender, from this repository:
-git bundle create ../simstack-pwd-demo.bundle --all
-
-# Coworker:
-git clone /path/to/simstack-pwd-demo.bundle simstack-pwd-demo
-cd simstack-pwd-demo
-git submodule update --init -- simstack-server simstack-ui python-workflow-definition
-```
-
-The coworker then follows Quick start and generates independent local credentials.
-The same repository can later be pushed to an agreed GitHub/GitLab destination.
 
 ## Attribution
 
