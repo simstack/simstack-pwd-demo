@@ -8,7 +8,7 @@ workspace. The temporary stack used port 18081 and independent Docker volumes.
 | Check | Result |
 |---|---|
 | Locked uv install in a new Python 3.12 environment | Passed |
-| Adapter tests at v0.2 | 17 passed |
+| Adapter tests at v0.2 | 22 passed |
 | Compose configuration | Passed |
 | Server build and pinned-Core import smoke check | Passed |
 | Pinned UI production build | Passed |
@@ -31,8 +31,8 @@ volumes and credentials from the original stack on port 18080.
 
 Source revisions and Python package resolutions are pinned. Base image tags
 and Debian system-package repositories are not a fully bit-reproducible build.
-CI configuration is included; no hosted CI run was performed for this local-only
-repository.
+GitHub Actions tests are disabled because checking out the pinned private
+submodules requires credentials. Run `./scripts/demo.sh test` locally instead.
 
 ## v0.2 material and dataset checks
 

@@ -29,6 +29,11 @@ starting cell, rather than directly specifying the final equilibrium volume.
 | timeout_seconds | Limit for each imported material workflow |
 | continue_on_error | Keep failed material rows or stop the dataset workflow |
 
+The form starts with volume ratios `[0.90, 0.95, 1.00, 1.05, 1.10]` and
+a k-point mesh `[3, 3, 3]`. The mesh has exactly three positive integer
+components; rows cannot be added, removed or reordered. Values remain editable
+for convergence checks. These mesh defaults are demonstration settings.
+
 EMT ignores QE-specific settings, including magnetization. It samples the initial
 fcc cell directly. The imported QE graph first relaxes the cell and then samples
 five volumes. EMT accepts 4–41 sample points; the upstream static QE graph requires

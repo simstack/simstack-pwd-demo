@@ -24,6 +24,13 @@ async def main():
         schema = json.loads(record.json_schema)
         assert fields <= set(schema['properties'])
         assert json.loads(record.ui_schema)
+        if name == 'EVSettings':
+            mesh = schema['properties']['k_mesh']
+            assert mesh['default'] == [3, 3, 3]
+            assert mesh['minItems'] == mesh['maxItems'] == 3
+            assert mesh['items']['exclusiveMinimum'] == 0
+            assert schema['properties']['volume_factors']['default'] == [.9, .95, 1., 1.05, 1.1]
+            assert json.loads(record.ui_schema)['k_mesh']['ui:options']['addable'] is False
         print('Verified registered form:', name, sorted(fields))
     node = await db.find_one(NodeModel, NodeModel.name == 'pwd_ev_dataset')
     assert {m.name for m in node.input_mappings} == {'selection','settings'}

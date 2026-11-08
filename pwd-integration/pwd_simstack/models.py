@@ -1,5 +1,5 @@
 """Registered scientific models for generated forms, datasets and results."""
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import model_validator
 from simstack.models import simstack_model
@@ -35,8 +35,11 @@ class EVMaterial(Model):
 class EVSettings(Model):
     profile_name: str = "EMT quick demo"
     backend: Literal["emt", "qe"] = "emt"
-    volume_factors: list[float] = Field(default_factory=lambda: [0.9, 0.95, 1., 1.05, 1.1])
-    k_mesh: list[int] = Field(default_factory=lambda: [3, 3, 3])
+    volume_factors: list[float] = Field(default=[0.9, 0.95, 1., 1.05, 1.1], min_length=4, max_length=41,
+        title="Volume ratios V/V₀", description="Default: 90%, 95%, 100%, 105%, 110% of the reference cell volume")
+    k_mesh: list[Annotated[int, Field(strict=True, gt=0)]] = Field(default=[3, 3, 3],
+        min_length=3, max_length=3, title="K-point mesh (n₁, n₂, n₃)",
+        description="Exactly three positive integers along the reciprocal lattice directions; QE only")
     smearing_Ry: float = Field(default=0.02, gt=0, allow_inf_nan=False)
     ecutwfc_Ry: float = Field(default=40, gt=0, allow_inf_nan=False)
     ecutrho_Ry: float = Field(default=320, gt=0, allow_inf_nan=False)
@@ -54,6 +57,8 @@ class EVSettings(Model):
         schema = {name: {"ui:help": "Quantum ESPRESSO only; EMT ignores this setting"}
                   for name in ["k_mesh", "smearing_Ry", "ecutwfc_Ry", "ecutrho_Ry", "pseudo_directory"]}
         schema["backend"] = {"ui:help": "EMT is the quick materials demo. QE needs its prepared runtime and matching UPF files"}
+        schema["k_mesh"] = {"ui:options": {"addable": False, "removable": False, "orderable": False},
+                            "ui:help": "QE only. Three positive integer mesh dimensions; default 3 × 3 × 3. EMT ignores this setting"}
         schema["volume_factors"] = {"ui:help": "Increasing positive volume ratios. EMT accepts 4–41 points; the imported QE graph requires exactly 5"}
         schema["continue_on_error"] = {"ui:help": "Keep failed rows in the result dataset and continue with other materials"}
         return schema

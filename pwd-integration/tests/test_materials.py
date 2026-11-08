@@ -15,6 +15,10 @@ ROOT = Path(__file__).resolve().parents[2]
     {'volume_factors': [1., 1., 1.1, 1.2]},
     {'volume_factors': [.9, .95, float('nan'), 1.05]},
     {'k_mesh': [3, 0, 3]},
+    {'k_mesh': [3, 3]},
+    {'k_mesh': [3, 3, 3, 3]},
+    {'k_mesh': [True, 3, 3]},
+    {'k_mesh': [3.5, 3, 3]},
     {'backend': 'qe', 'volume_factors': [.9, 1., 1.1, 1.2]},
     {'ecutrho_Ry': 20},
 ])
@@ -79,3 +83,13 @@ def test_qe_missing_species_file_fails_before_calculations(tmp_path, monkeypatch
         run_material(MaterialSpec(material_id='Cu-fcc', element='Cu', lattice_a_A=3.61,
                                   pseudopotential='Cu.UPF'),
                      SettingsSpec(backend='qe', pseudo_directory=str(tmp_path)), ROOT, tmp_path)
+
+
+def test_form_schema_supplies_defaults_and_fixed_mesh_shape():
+    schema = SettingsSpec.model_json_schema()['properties']
+    assert schema['volume_factors']['default'] == [.9, .95, 1., 1.05, 1.1]
+    mesh = schema['k_mesh']
+    assert mesh['default'] == [3, 3, 3]
+    assert mesh['minItems'] == mesh['maxItems'] == 3
+    assert mesh['items']['type'] == 'integer'
+    assert mesh['items']['exclusiveMinimum'] == 0
