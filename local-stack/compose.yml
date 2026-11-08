@@ -1,0 +1,175 @@
+name: simstack-pwd-demo
+services:
+  mongo-keyfile:
+    image: mongo:8.0.17
+    user: '0'
+    entrypoint: [bash, -ec]
+    command:
+      - 'umask 077; if ! test -s /keyfile/internal-auth; then openssl rand -base64 756 > /keyfile/internal-auth.tmp; mv /keyfile/internal-auth.tmp /keyfile/internal-auth; fi; chown 999:999 /keyfile/internal-auth; chmod 400 /keyfile/internal-auth'
+    volumes: [mongo-keyfile:/keyfile]
+    network_mode: none
+    restart: 'no'
+  mongo:
+    image: mongo:8.0.17
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: simstack
+      MONGO_INITDB_ROOT_PASSWORD: ${SIMSTACK_MONGO_PASSWORD:?Set Mongo password}
+    command: [mongod, --replSet, rs0, --bind_ip_all, --keyFile, /keyfile/internal-auth]
+    volumes: [mongo-data:/data/db, mongo-keyfile:/keyfile:ro]
+    networks: [database]
+    depends_on:
+      mongo-keyfile: {condition: service_completed_successfully}
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - 'db.getSiblingDB("admin").auth(process.env.MONGO_INITDB_ROOT_USERNAME, process.env.MONGO_INITDB_ROOT_PASSWORD); try { rs.status(); } catch (e) { if (e.code !== 94) throw e; rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo:27017"}]}); } quit(db.hello().isWritablePrimary ? 0 : 1);'
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    restart: unless-stopped
+    command: [mini, -dir=/data, -ip=seaweedfs, -ip.bind=0.0.0.0]
+    environment:
+      AWS_ACCESS_KEY_ID: ${SIMSTACK_S3_ACCESS_KEY_ID:?Set S3 access key}
+      AWS_SECRET_ACCESS_KEY: ${SIMSTACK_S3_SECRET_ACCESS_KEY:?Set S3 secret}
+      S3_BUCKET: simstack-files
+    volumes: [object-data:/data]
+    networks: [objects]
+    mem_limit: 1g
+    healthcheck:
+      test: [CMD-SHELL, "test $$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8333/) = 403"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  server:
+    image: simstack-pwd-demo-server
+    build:
+      context: ..
+      dockerfile: local-stack/Dockerfile.server
+      args:
+        SIMSTACK_SERVER_REVISION: ${SIMSTACK_SERVER_REVISION:-uncommitted}
+    restart: unless-stopped
+    init: true
+    env_file: [.env]
+    environment:
+      WORKDIR: /var/lib/simstack
+      CONNECTION_STRING: mongodb://simstack:${SIMSTACK_MONGO_PASSWORD}@mongo:27017/?authSource=admin&replicaSet=rs0
+      SERVER_URL: ${SIMSTACK_PUBLIC_URL}/api
+      RESOURCE: server
+      GITLAB_URL: https://gitlab.kit.edu
+      GITLAB_REDIRECT_URI: ${SIMSTACK_PUBLIC_URL}/api/gitlab/oauth/callback
+      SIMSTACK_UI_URL: ${SIMSTACK_PUBLIC_URL}
+      SIMSTACK_S3_ENDPOINT_URL: http://seaweedfs:8333
+      SIMSTACK_S3_PUBLIC_ENDPOINT_URL: ${SIMSTACK_PUBLIC_URL}
+      SIMSTACK_S3_BUCKET: simstack-files
+      SIMSTACK_S3_REGION: us-east-1
+      SIMSTACK_S3_VERIFY_URL: http://object-verifier:8000/verify
+      PWD_DEMO_ROOT: /demo
+      PYTHONUNBUFFERED: '1'
+      UV_EXECUTABLE: /usr/local/bin/uv
+    volumes: [server-data:/var/lib/simstack, runner-credentials:/runner-credentials, ./:/local:ro]
+    tmpfs: ["/tmp:exec,size=2g"]
+    # User namespaces let bubblewrap isolate repository imports inside this container.
+    security_opt: ["seccomp=unconfined", "apparmor=unconfined", "systempaths=unconfined"]
+    networks: [web, database, objects]
+    depends_on:
+      mongo: {condition: service_healthy}
+      seaweedfs: {condition: service_healthy}
+      object-verifier: {condition: service_started}
+    healthcheck:
+      test: [CMD, /app/.venv/bin/python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+  object-verifier:
+    image: simstack-pwd-demo-server
+    command: [/app/.venv/bin/uvicorn, server.storage_verifier:app, --host, 0.0.0.0, --port, '8000']
+    restart: unless-stopped
+    init: true
+    environment:
+      SIMSTACK_S3_ENDPOINT_URL: http://seaweedfs:8333
+      SIMSTACK_S3_PUBLIC_ENDPOINT_URL: ${SIMSTACK_PUBLIC_URL}
+      SIMSTACK_S3_BUCKET: simstack-files
+      SIMSTACK_S3_ACCESS_KEY_ID: ${SIMSTACK_S3_ACCESS_KEY_ID:?Set S3 access key}
+      SIMSTACK_S3_SECRET_ACCESS_KEY: ${SIMSTACK_S3_SECRET_ACCESS_KEY:?Set S3 secret}
+      SIMSTACK_S3_REGION: us-east-1
+    networks: [objects]
+    depends_on:
+      seaweedfs: {condition: service_healthy}
+  ui:
+    image: simstack-pwd-demo-ui
+    build:
+      context: ../simstack-ui
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${SIMSTACK_PUBLIC_URL}/api
+    restart: unless-stopped
+    networks: [web]
+    depends_on: [server]
+  gateway:
+    image: caddy:2.10.2
+    restart: unless-stopped
+    environment:
+      SIMSTACK_HOST: localhost
+      SIMSTACK_PORT: ${SIMSTACK_PORT:-18080}
+    ports: ["127.0.0.1:${SIMSTACK_PORT:-18080}:${SIMSTACK_PORT:-18080}"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - gateway-data:/data
+      - gateway-config:/config
+    networks: [web, objects]
+    depends_on: [ui, server, seaweedfs]
+  runner:
+    image: simstack-pwd-demo-server
+    profiles: [demo]
+    network_mode: service:gateway
+    environment:
+      PWD_DEMO_ROOT: /demo
+      MPLCONFIGDIR: /tmp/matplotlib
+    volumes: [runner-credentials:/runner-credentials:ro, runner-work:/work, ./:/local:ro]
+    working_dir: /demo/pwd-integration
+    command: [/app/.venv/bin/python, /local/run_demo.py]
+  worker:
+    image: simstack-pwd-demo-server
+    profiles: [worker]
+    restart: unless-stopped
+    network_mode: service:gateway
+    environment:
+      PWD_DEMO_ROOT: /demo
+      MPLCONFIGDIR: /tmp/matplotlib
+    volumes: [runner-credentials:/runner-credentials:ro, runner-work:/work, ./:/local:ro]
+    working_dir: /demo/pwd-integration
+    command: [/app/.venv/bin/python, /local/worker.py]
+  qe:
+    image: simstack-pwd-demo-qe
+    profiles: [qe]
+    environment:
+      MPLCONFIGDIR: /tmp/matplotlib
+    volumes: [./results:/results, ./:/local:ro]
+    command: [/app/.venv/bin/python, /local/run_qe.py]
+  demo:
+    image: simstack-pwd-demo-server
+    profiles: [demo]
+    environment:
+      PWD_DEMO_ROOT: /demo
+      MPLCONFIGDIR: /tmp/matplotlib
+    volumes: [./results:/results]
+    working_dir: /demo
+    command: [/app/.venv/bin/python, -m, pwd_simstack.cli, arithmetic, --root, /demo, --output, /results]
+networks:
+  web: {}
+  database: {internal: true}
+  objects: {internal: true}
+volumes:
+  mongo-data: {}
+  mongo-keyfile: {}
+  object-data: {}
+  server-data: {}
+  gateway-data: {}
+  gateway-config: {}
+  runner-credentials: {}
+  runner-work: {}

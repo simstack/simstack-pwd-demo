@@ -1,0 +1,69 @@
+"""Local demo provisioning, run inside Server; never exposes DB credentials to Runner."""
+import asyncio
+import json
+import os
+from pathlib import Path
+import secrets
+
+from server.auth import get_password_hash
+from server.db import create_user, get_user_by_email
+from server.engines import user_databases
+from server.runner_models import RunnerResourceToken
+from server.routes.resource_definition import _ensure_token_record
+from simstack.core.context import context
+from simstack.models import FloatData, StringData, Parameters
+from simstack.models.models import NodeModel
+from simstack.models.resource_definition import ResourceDefinition
+from simstack.tables.model_table import CreateModelTable
+from simstack.tables.node_table import CreateNodeTable
+import simstack.models.base_types as base_types
+import simstack.models.files as file_models
+import simstack.models.file_instance as file_instances
+import simstack.models.file_list as file_lists
+import pwd_simstack.nodes as nodes
+
+
+async def main():
+    private = Path("/var/lib/simstack/demo-login.json")
+    user = await get_user_by_email("demo@example.org")
+    if user is None:
+        password = secrets.token_urlsafe(24)
+        user = await create_user({"email":"demo@example.org", "username":"pwd-demo",
+            "hashed_password":get_password_hash(password), "is_active":True, "is_admin":True,
+            "db_name":"pwd_demo", "db_uri":os.environ["CONNECTION_STRING"]})
+        private.touch(mode=0o600)
+        private.write_text(json.dumps({"username":"pwd-demo", "password":password}))
+    db = await user_databases.get_database(user)
+    resource = await db.find_one(ResourceDefinition, ResourceDefinition.resource_str == "local")
+    if resource is None:
+        resource = ResourceDefinition(resource_str="local", workdir="/work", hostname="pwd-runner", is_default=True)
+        await db.save(resource)
+    # Use the normal Server token issuer. No HTTP enrollment bypass is introduced.
+    token = await db.find_one(RunnerResourceToken, RunnerResourceToken.resource_str == "local")
+    token = await _ensure_token_record(engine=db, user=user, resource=resource, token_record=token)
+    path = Path("/runner-credentials/runner.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch(mode=0o600)
+    path.write_text(json.dumps({"server_url":"http://server:8000", "token":token.access_token}))
+    context._initialized = True
+    context._db = db
+    models = CreateModelTable(db, project_root=Path("/demo/pwd-integration"))
+    await models._create_models_from_module(base_types, "")
+    await models._create_models_from_module(file_models, "")
+    await models._create_models_from_module(file_instances, "")
+    await models._create_models_from_module(file_lists, "")
+    await context.refresh_mappings()
+    catalogue = CreateNodeTable(db, project_root=Path("/demo/pwd-integration"))
+    await catalogue._register_nodes_from_module(nodes, "")
+    for entry in await db.find(NodeModel):
+        if entry.function_mapping.startswith('pwd_simstack.nodes.'):
+            entry.default_parameters = Parameters(resource='local', force_rerun=True)
+            await db.save(entry)
+    await context.refresh_mappings()
+    for name in ["pwd_arithmetic_demo", "pwd_ev_demo"]:
+        assert context.node_mappings.get_by_name(name), f"Missing node {name}"
+    print("Provisioned pwd-demo account, local API Runner and PWD node catalogue.")
+    print("Login credentials are in /var/lib/simstack/demo-login.json inside Server.")
+
+
+asyncio.run(main())

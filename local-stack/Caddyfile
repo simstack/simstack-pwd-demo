@@ -1,0 +1,11 @@
+http://localhost:{$SIMSTACK_PORT:18080} {
+    handle_path /api/* {
+        reverse_proxy server:8000
+    }
+    handle /simstack-files/* {
+        reverse_proxy seaweedfs:8333
+    }
+    handle {
+        reverse_proxy ui:3000
+    }
+}

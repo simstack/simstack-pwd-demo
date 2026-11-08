@@ -1,0 +1,5 @@
+services:
+  worker:
+    image: simstack-pwd-demo-qe
+  runner:
+    image: simstack-pwd-demo-qe

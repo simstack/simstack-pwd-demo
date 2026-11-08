@@ -1,0 +1,6 @@
+FROM simstack-pwd-demo-server
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends quantum-espresso && rm -rf /var/lib/apt/lists/*
+RUN uv pip install --python /app/.venv/bin/python 'optimade>=1.2,<2' /demo/python-workflow-definition/example_workflows/quantum_espresso/qe_xml_parser
+ENV OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+COPY pwd-integration /demo/pwd-integration
