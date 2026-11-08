@@ -87,6 +87,20 @@ These are interoperability examples, not converged reference calculations.
 XML-schema and energy-unit corrections made in a prepared copy of the upstream
 bundle. The upstream checkout is not modified.
 
+## Expanded mode: one SimStack task per PWD function
+
+```sh
+./scripts/demo.sh build --envs     # runner image with micromamba + bundle environments
+./scripts/demo.sh bootstrap
+./scripts/demo.sh worker --envs
+```
+
+Submit `pwd_arithmetic_expanded` or `pwd_ev_expanded`: the imported PWD graph
+appears as a nested `pwd_workflow` task with one `pwd_function` child per PWD
+function (the five strained QE calculations run concurrently), each executed in
+its pre-built conda environment. `pwd_workflow` imports any other bundle. See
+[docs/EXPANDED.md](docs/EXPANDED.md).
+
 ## Operate the stack
 
 ```sh

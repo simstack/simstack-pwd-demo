@@ -25,6 +25,7 @@ import pwd_simstack.models as ev_models
 import pwd_simstack.datasets as dataset_nodes
 import simstack.models.dataset as dataset_models
 import simstack.models.dataset_metadata as dataset_metadata
+import simstack.models.charts_artifact as chart_models
 
 
 async def main():
@@ -58,6 +59,7 @@ async def main():
     await models._create_models_from_module(file_lists, "")
     await models._create_models_from_module(dataset_metadata, "")
     await models._create_models_from_module(dataset_models, "")
+    await models._create_models_from_module(chart_models, "")  # interactive E(V) result view
     await models._create_models_from_module(ev_models, "")
     await context.refresh_mappings()
     catalogue = CreateNodeTable(db, project_root=Path("/demo/pwd-integration"))
@@ -66,11 +68,15 @@ async def main():
     for entry in await db.find(NodeModel):
         if entry.function_mapping.startswith(('pwd_simstack.nodes.', 'pwd_simstack.datasets.')):
             entry.default_parameters = Parameters(resource='local', force_rerun=True)
-            entry.favorite = entry.name in {"pwd_ev_case", "pwd_ev_dataset", "pwd_ev_example_materials", "pwd_arithmetic_demo"}
+            entry.favorite = entry.name in {"pwd_ev_case", "pwd_ev_dataset", "pwd_ev_example_materials", "pwd_arithmetic_demo",
+                                           "pwd_arithmetic_expanded", "pwd_ev_expanded", "pwd_workflow"}
             await db.save(entry)
     await context.refresh_mappings()
-    for name in ["pwd_arithmetic_demo", "pwd_ev_case", "pwd_ev_dataset"]:
-        assert context.node_mappings.get_by_name(name), f"Missing node {name}"
+    for name in ["pwd_arithmetic_demo", "pwd_ev_case", "pwd_ev_dataset",
+                 "pwd_workflow", "pwd_function", "pwd_arithmetic_expanded", "pwd_ev_expanded"]:
+        assert context.node_mappings.get_by_name(name), (
+            f"Missing node {name}: the server image predates this code. "
+            "Run ./scripts/demo.sh build, then ./scripts/demo.sh up, then bootstrap again")
     from simstack.models.dataset import DataSet
     dataset = await db.find_one(DataSet, DataSet.field_name == dataset_nodes.INPUT_DATASET)
     if dataset is None:

@@ -1,0 +1,16 @@
+# Use the runner image with pre-installed PWD conda environments.
+services:
+  server:
+    volumes:
+      # Same adapter code for node registration (bootstrap) and model classes.
+      - ../pwd-integration/pwd_simstack:/demo/pwd-integration/pwd_simstack:ro
+  worker:
+    image: simstack-pwd-demo-envs
+    volumes:
+      # Run the checkout's adapter code: after editing pwd_simstack, restarting the
+      # worker is enough (node signatures changed -> rebuild server + bootstrap).
+      - ../pwd-integration/pwd_simstack:/demo/pwd-integration/pwd_simstack:ro
+  runner:
+    image: simstack-pwd-demo-envs
+    volumes:
+      - ../pwd-integration/pwd_simstack:/demo/pwd-integration/pwd_simstack:ro

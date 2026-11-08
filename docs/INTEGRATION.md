@@ -51,7 +51,7 @@ the upstream graph and supplied pseudopotential, with explicit compatibility
 fixes in a generated copy, then feeds numerical curves to the same EOS node.
 The detailed setup guide lists each fix and the demo calculation parameters.
 
-Each PWD graph is currently one SimStack task. Its internal timings are retained
+In the original route, each PWD graph is one SimStack task (expanded mode, below and in EXPANDED.md, maps each function node to a task). Its internal timings are retained
 in the persisted report, while import/analysis steps form visible native child
 tasks. Expanding PWD functions into independently scheduled native tasks is a
 future adapter mode, not a feature demonstrated here.
@@ -98,3 +98,10 @@ sequential batch wrapper, not independently scheduled PWD functions. The five-
 material example uses ASE EMT; general QE batches require user-supplied UPFs.
 The current structure constructor explicitly supports fcc bulk cells. Arbitrary
 structure inputs still require an adapted PWD graph. See USER_GUIDE.md.
+
+## Expanded mode (v0.3)
+
+`pwd_workflow` expands a PWD graph into nested SimStack tasks: one `pwd_function`
+child per function node. Independent nodes are issued concurrently and each call
+runs in a named, pre-built micromamba environment. This matches how the upstream
+AiiDA/jobflow/pyiron importers map PWD nodes to native units. See EXPANDED.md.

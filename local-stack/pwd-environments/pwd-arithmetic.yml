@@ -1,0 +1,3 @@
+# The upstream arithmetic example ships no environment.yml; it needs plain Python.
+channels: [conda-forge]
+dependencies: [python=3.12]

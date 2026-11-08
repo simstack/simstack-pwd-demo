@@ -27,4 +27,8 @@ def fit_curve(curve, directory):
               "calculator": curve.get("calculator", "Quantum ESPRESSO"),
               "fit": "Birch-Murnaghan", "volume_basis": "simulation cell"}
     (output / "eos.json").write_text(json.dumps(result, indent=2))
+    # Fitted curve and samples (cell basis) for interactive result views.
+    _, _, _, _, x, y, v, e = eos.getplotdata()
+    result["plot"] = {"fit": [[float(a), float(b)] for a, b in zip(x, y)],
+                      "samples": [[float(a), float(b)] for a, b in zip(v, e)]}
     return result

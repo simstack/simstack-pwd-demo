@@ -46,3 +46,29 @@ submodules requires credentials. Run `./scripts/demo.sh test` locally instead.
 
 Five-material QE is not validated; it requires suitable user-supplied UPFs and
 convergence settings. Dataset cases run sequentially; structures are currently fcc.
+
+## v0.3 expanded-mode checks (8 November 2026, `./scripts/demo.sh run --envs --expanded [--qe]`)
+
+Runner image `simstack-pwd-demo-envs` (micromamba environments `pwd-arithmetic`,
+`pwd-ev-emt`, `pwd-qe` with conda-forge QE 7.5); adapter code bind-mounted.
+
+| Example | Result |
+|---|---|
+| `pwd_arithmetic_expanded` | 3 `pwd_function` tasks + native scaling; 62.5 |
+| `pwd_ev_expanded`, EMT | 1 task (single-function bundle); V₀ 15.93 Å³/atom, B₀ 39.2 GPa |
+| `pwd_ev_expanded`, QE (k 2×2×2, demo cutoffs) | 9 tasks + 8 inline helpers; strained SCF tasks completed out of order (4, 3, 5, 7, 6), i.e. concurrently; V₀ 15.67 Å³/atom, B₀ 117 GPa, E₀ −538.15 eV/atom |
+
+The QE numbers come from deliberately unconverged demo settings. A 2×2×2 mesh is far
+too coarse for a metal, so they demonstrate execution, not physics. E₀ ≈ −538 eV/atom
+matches the PAW reference energy only with the Hartree conversion in `qe.py`, which
+confirms that correction also holds for QE 7.5.
+
+Worker/UI submission of expanded nodes: initially failed with HTTP 409 from a Core
+claim-recovery race (see EXPANDED.md). Workaround in `local-stack/worker.py`; re-checked: a UI-submitted
+`pwd_arithmetic_expanded` completed on the worker with the expected tree (`pwd_workflow` →
+3 `pwd_function`, then `pwd_scale_value`) and result 62.5.
+
+Interactive result views: `pwd_ev_expanded`, `pwd_ev_case` and the EOS fit store a
+`ChartArtifactModel` (PWD samples + Birch–Murnaghan fit). A five-material
+`pwd_ev_dataset` run (`run --envs --dataset`) stored a comparison chart, which the UI
+renders in the task's Results section (5 materials, toggleable series, export).

@@ -1,0 +1,48 @@
+# Runner image with the PWD bundles' conda environments pre-installed.
+# SimStack only *selects* an environment (micromamba run -n <name>) per PWD
+# function call; creating environments is a build step, as in PWD itself.
+ARG MICROMAMBA_IMAGE=mambaorg/micromamba:2.3.0
+
+# Stage 1: solve and install the environments. Cached independently of the
+# SimStack/adapter code, so code changes do not re-solve conda environments.
+FROM ${MICROMAMBA_IMAGE} AS envs
+USER root
+ENV MAMBA_ROOT_PREFIX=/opt/conda
+# Environment files: local ones plus the bundles' own environment.yml, unchanged.
+COPY local-stack/pwd-environments/*.yml /opt/pwd-envs/
+COPY pwd-integration/bundles/ev-emt/environment.yml /opt/pwd-envs/pwd-ev-emt.yml
+COPY python-workflow-definition/example_workflows/quantum_espresso/environment.yml /opt/pwd-envs/pwd-qe.yml
+RUN set -eux; \
+    for file in /opt/pwd-envs/*.yml; do \
+      micromamba create -y -n "$(basename "$file" .yml)" -f "$file"; \
+    done; \
+    micromamba clean -a -y; micromamba env list
+
+# Stage 2: the SimStack runner plus the finished environments (same prefix).
+FROM simstack-pwd-demo-server
+USER root
+COPY --from=envs /bin/micromamba /usr/local/bin/micromamba
+COPY --from=envs /opt/conda /opt/conda
+COPY --from=envs /opt/pwd-envs /opt/pwd-envs
+ENV MAMBA_ROOT_PREFIX=/opt/conda
+
+ENV PWD_ENVIRONMENTS='{"arithmetic": "pwd-arithmetic", "emt": "pwd-ev-emt", "qe": "pwd-qe"}' \
+    OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 \
+    OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+
+# Current adapter code (the base image may predate it).
+COPY pwd-integration /demo/pwd-integration
+RUN uv pip install --no-deps --python /app/.venv/bin/python /demo/pwd-integration
+
+# Smoke test: one upstream function per environment, launched the way SimStack does.
+RUN cd /tmp && /app/.venv/bin/python -c "\
+from pwd_simstack.environments import invoke; \
+a = invoke('/demo/python-workflow-definition/example_workflows/arithmetic', 'workflow.get_sum', {'x': 2, 'y': 3}, '/tmp/smoke', 'pwd-arithmetic'); \
+assert a['value'] == 5 and '/opt/conda/envs/pwd-arithmetic' in a['python'], a; \
+from pwd_simstack.qe import prepare; \
+src = '/demo/python-workflow-definition/example_workflows/quantum_espresso'; \
+b = prepare(src, '/tmp/smoke/qe', src + '/espresso/pseudo'); \
+q = invoke(b, 'workflow.get_bulk_structure', {'element': 'Al', 'a': 4.05, 'cubic': True}, '/tmp/smoke', 'pwd-qe'); \
+assert 'cartesian_site_positions' in q['value'], q; print('PWD environments OK')" \
+ && micromamba run -n pwd-qe sh -c 'command -v pw.x && command -v mpirun' \
+ && rm -rf /tmp/smoke

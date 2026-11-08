@@ -11,6 +11,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument('command', choices=['sources','init','build','up','bootstrap','run','verify','worker','credentials','status','down','test'])
 parser.add_argument('--dataset', action='store_true', help='Run the five-material native dataset example')
 parser.add_argument('--qe', action='store_true', help='Build/use the Quantum ESPRESSO runner')
+parser.add_argument('--envs', action='store_true', help='Build/use the runner with pre-installed PWD conda environments')
+parser.add_argument('--expanded', action='store_true', help='Run the expanded (one task per PWD function) examples')
 parser.add_argument('--port', type=int, default=18080, help='Local port for init (default: 18080)')
 args = parser.parse_args()
 
@@ -24,6 +26,8 @@ def compose(*command):
     options = ['docker','compose','-f','local-stack/compose.yml']
     if args.qe:
         options += ['-f','local-stack/compose.qe.yml']
+    if args.envs:
+        options += ['-f','local-stack/compose.envs.yml']
     run(options + list(command))
 
 
@@ -45,12 +49,14 @@ else:
              'NEXT_PUBLIC_API_BASE_URL='+settings['SIMSTACK_PUBLIC_URL']+'/api','simstack-ui'])
         if args.qe:
             run(['docker','build','-t','simstack-pwd-demo-qe','-f','local-stack/Dockerfile.qe','.'])
+        if args.envs:
+            run(['docker','build','-t','simstack-pwd-demo-envs','-f','local-stack/Dockerfile.pwd-envs','.'])
     elif args.command == 'up':
         compose('up','-d','--no-build','--wait')
     elif args.command == 'bootstrap':
         compose('exec','-T','server','/app/.venv/bin/python','/local/bootstrap.py')
     elif args.command == 'run':
-        compose('run','--rm','--no-deps','runner','/app/.venv/bin/python','/local/run_demo.py', *(['--qe'] if args.qe else []), *(['--dataset'] if args.dataset else []))
+        compose('run','--rm','--no-deps','runner','/app/.venv/bin/python','/local/run_demo.py', *(['--qe'] if args.qe else []), *(['--dataset'] if args.dataset else []), *(['--expanded'] if args.expanded else []))
     elif args.command == 'verify':
         compose('exec','-T','server','/app/.venv/bin/python','/local/verify.py', *(['--qe'] if args.qe else []), *(['--dataset'] if args.dataset else []))
         compose('run','--rm','--no-deps','runner','/app/.venv/bin/python','/local/verify_runner.py')

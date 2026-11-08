@@ -14,7 +14,8 @@ def input_bindings(material, settings):
             "kpts": settings.k_mesh, "smearing": settings.smearing_Ry}
 
 
-def run_material(material, settings, root, workdir):
+def prepare_material(material, settings, root, workdir, check_binaries=True):
+    """Select/prepare the bundle and bind typed records to its PWD input names."""
     material = MaterialSpec.model_validate(material)
     settings = SettingsSpec.model_validate(settings)
     root, workdir = Path(root).resolve(), Path(workdir).resolve()
@@ -29,7 +30,7 @@ def run_material(material, settings, root, workdir):
     else:
         import shutil
         from pwd_simstack.qe import prepare
-        if not shutil.which("pw.x") or not shutil.which("mpirun"):
+        if check_binaries and (not shutil.which("pw.x") or not shutil.which("mpirun")):
             raise ValueError("QE needs pw.x and mpirun on the execution resource; use the QE image")
         source = root / "python-workflow-definition/example_workflows/quantum_espresso"
         pseudo_dir = Path(settings.pseudo_directory or source / "espresso/pseudo").resolve()
@@ -46,8 +47,12 @@ def run_material(material, settings, root, workdir):
                 ecutwfc=settings.ecutwfc_Ry, ecutrho=settings.ecutrho_Ry,
                 magnetization=material.initial_magnetization)
         environment["ESPRESSO_PSEUDO"] = str(pseudo_dir)
-    report = run_bundle(bundle, workdir, inputs, timeout=settings.timeout_seconds,
-                        environment=environment)
+    return {"bundle": bundle, "inputs": inputs, "variables": environment,
+            "material": material, "settings": settings}
+
+
+def finish_report(report, material, settings):
+    """Normalise bundle outputs to one curve record with units and provenance."""
     if settings.backend == "qe":
         report["outputs"]["curve"] = {key: report["outputs"][key] for key in ["volumes", "energies"]}
         report["outputs"]["curve"].update(calculator="Quantum ESPRESSO (DFT)",
@@ -58,6 +63,16 @@ def run_material(material, settings, root, workdir):
     report["units"] = {"volume": "angstrom^3/cell", "energy": "eV/cell"}
     if settings.backend == "emt":
         report["settings_note"] = "QE-only mesh, cutoffs, smearing, pseudopotentials and magnetization do not affect EMT"
+    return report
+
+
+def run_material(material, settings, root, workdir):
+    """Single-process route: the whole PWD graph inside one child process."""
+    prepared = prepare_material(material, settings, root, workdir)
+    settings = prepared["settings"]
+    report = run_bundle(prepared["bundle"], workdir, prepared["inputs"],
+                        timeout=settings.timeout_seconds, environment=prepared["variables"])
+    report = finish_report(report, prepared["material"], settings)
     (Path(report["run_directory"]) / "report.json").write_text(json.dumps(report, indent=2, allow_nan=False))
     return report
 

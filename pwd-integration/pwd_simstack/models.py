@@ -1,4 +1,5 @@
 """Registered scientific models for generated forms, datasets and results."""
+import json
 from typing import Annotated, Literal
 
 from pydantic import model_validator
@@ -110,3 +111,68 @@ class EVFit(Model):
                 [("fit_material_id", "Fit material"), ("status", "Status"),
                  ("V0_A3_atom", "V₀ (Å³/atom)"), ("B0_GPa", "B₀ (GPa)"),
                  ("E0_eV_atom", "E₀ (eV/atom)"), ("error", "Error")]]
+
+
+# --- Generic PWD expansion: one SimStack task per PWD function node -------------
+# Values crossing task boundaries are JSON, as PWD requires for exchange.
+
+@simstack_model
+class PWDWorkflow(Model):
+    """A PWD bundle (workflow.json + Python module) and the environment to run it in."""
+    bundle: str = Field(default="/demo/python-workflow-definition/example_workflows/arithmetic",
+                        title="Bundle directory", description="Directory with workflow.json and its Python module")
+    environment: str = Field(default="", title="Environment",
+                             description="Name of a pre-built conda/micromamba environment; empty uses the runner interpreter")
+    inputs_json: str = Field(default="{}", title="Input overrides (JSON)",
+                             description='Values for named PWD inputs, e.g. {"x": 1, "y": 2}')
+    variables_json: str = Field(default="{}", title="Environment variables (JSON)")
+    timeout_seconds: int = Field(default=3600, ge=1, le=7 * 86400, title="Timeout per function (s)")
+
+
+@simstack_model
+class PWDCall(Model):
+    """One PWD function node bound to concrete JSON arguments."""
+    bundle: str
+    function: str
+    node_id: int
+    arguments_json: str = "{}"
+    environment: str = ""
+    variables_json: str = "{}"
+    timeout_seconds: int = 3600
+
+    def make_table_entries(self, **kwargs):
+        return {"pwd_node": self.node_id, "pwd_function": self.function, "environment": self.environment}
+
+    def make_column_defs_instance(self, **kwargs):
+        return [{"field": "pwd_node", "headerName": "PWD node"},
+                {"field": "pwd_function", "headerName": "Function"},
+                {"field": "environment", "headerName": "Environment"}]
+
+
+@simstack_model
+class PWDValue(Model):
+    """JSON return value of one PWD function, with timing and interpreter provenance."""
+    node_id: int
+    function: str
+    value_json: str
+    seconds: float = 0
+    environment: str = ""
+    python: str = ""
+
+
+@simstack_model
+class PWDOutputs(Model):
+    """Named outputs of an expanded PWD workflow."""
+    bundle: str
+    environment: str = ""
+    outputs_json: str
+    trace_json: str = "[]"
+    bundle_sha256_json: str = "{}"
+
+    def make_table_entries(self, **kwargs):
+        return {"pwd_bundle": self.bundle.rstrip("/").rsplit("/", 1)[-1],
+                "pwd_outputs": ", ".join(json.loads(self.outputs_json))}
+
+    def make_column_defs_instance(self, **kwargs):
+        return [{"field": "pwd_bundle", "headerName": "PWD bundle"},
+                {"field": "pwd_outputs", "headerName": "Outputs"}]
