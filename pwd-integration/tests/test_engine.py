@@ -67,3 +67,22 @@ def test_qe_preparation_leaves_checkout_unchanged(tmp_path):
     assert (source / 'workflow.py').read_bytes() == before
     assert '"ecutwfc": 40' in (bundle / 'workflow.py').read_text()
     assert 'validation="skip"' in (bundle / 'qe_xml_parser/parsers.py').read_text()
+
+
+def test_timeout_stops_descendant_programs(tmp_path):
+    import os
+    import time
+    if os.name != 'posix':
+        pytest.skip('POSIX runner process-group behavior')
+    (tmp_path / 'workflow.py').write_text(
+        "import subprocess, sys, time\n"
+        "def slow():\n"
+        "    subprocess.Popen([sys.executable, '-c', \"import time; from pathlib import Path; time.sleep(2); Path('orphan-marker').write_text('alive')\"])\n"
+        "    time.sleep(20)\n")
+    (tmp_path / 'workflow.json').write_text(json.dumps({'version':'0.1.0', 'nodes':[
+        {'id':0,'type':'function','value':'workflow.slow'}, {'id':1,'type':'output','name':'result'}],
+        'edges':[{'source':0,'target':1,'sourcePort':None,'targetPort':None}]}))
+    with pytest.raises(RuntimeError, match='exceeded'):
+        run_bundle(tmp_path, tmp_path / 'runs', timeout=1)
+    time.sleep(1.5)
+    assert not list((tmp_path / 'runs').glob('pwd-*/orphan-marker'))

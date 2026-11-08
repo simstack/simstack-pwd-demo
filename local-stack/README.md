@@ -46,8 +46,9 @@ docker compose -f local-stack/compose.yml exec -T server \
 
 Use `./scripts/demo.sh credentials` to save a private host copy at `local-stack/demo-login.json`.
 Log in as `pwd-demo`. Browse workflow results and their children, or open Submit
-and select `pwd_arithmetic_demo` or `pwd_ev_demo`. Arithmetic inputs are FloatData
-values x=1, y=2, factor=10. EV input is FloatData a=4.05.
+and select `pwd_arithmetic_demo` or `pwd_ev_demo`. Arithmetic inputs are FloatData values x=1, y=2, factor=10. EV nodes now take
+EVMaterial and EVSettings. Bootstrap also seeds a five-material input dataset.
+See [the user guide](../docs/USER_GUIDE.md) for dataset selection and profile fields.
 The verified running setup uses the QE-capable worker so all three demos can be
 submitted. For the smaller arithmetic/EMT-only image, start the normal API worker **after**
 bootstrap and after the one-shot demo completes:
@@ -140,7 +141,8 @@ from an unrecorded pseudopotential service. `pwd_simstack.qe.prepare` creates a
 new bundle, retaining graph topology and original functions except these explicit
 compatibility/scientific corrections in that **copy**:
 
-- Add ecutwfc=40 Ry and ecutrho=320 Ry, omitted by the upstream input writer.
+- Bind profile cutoffs (defaults ecutwfc=40 Ry and ecutrho=320 Ry), omitted by the upstream writer.
+- Construct the explicitly selected fcc bulk phase and apply the material's starting magnetization (nonzero selects nspin=2).
 - Resolve the original UPF basename through `ESPRESSO_PSEUDO`, avoiding long
   absolute filenames in old QE.
 - Decode older QE XML without strict validation against the newer bundled XSD.
@@ -171,8 +173,10 @@ docker compose -f local-stack/compose.yml -f local-stack/compose.qe.yml \
   --profile worker up -d worker
 ```
 
-The QE node is `pwd_qe_demo`. Its child `pwd_import_qe` executes the prepared
-upstream graph and `pwd_fit_ev` consumes the resulting curve.
+The single QE node is `pwd_qe_demo`. Its `pwd_ev_case` child composes
+`pwd_import_ev` and `pwd_fit_ev`. The same pair handles EMT or QE according to
+EVSettings.backend. The dataset wrapper `pwd_ev_dataset` applies it to selected
+material records.
 
 ## From demo to the abstract's broader promise
 
@@ -189,10 +193,17 @@ and use the Server's pinned repository registration and API Runner preparation.
 The local bootstrap deliberately registers the baked-in catalogue directly, to
 avoid requiring publication of this private working directory. It is not an
 implementation of remote workflow-store discovery. Conda-to-uv translation,
-per-PWD-node distributed scheduling, richer typed ports, semantic metadata,
+per-PWD-node distributed scheduling, general structure ports, semantic metadata,
 HPC assignments, framework export roundtrips and AI/ML extensions remain next
 steps; they should not be claimed as tested by this demo.
 
 Bibliographic correction: Janssen et al., *A python workflow definition for
 computational materials design*, **Digital Discovery** 4 (2025), 3149–3161,
 DOI https://doi.org/10.1039/D5DD00231A (not Scientific Reports).
+
+## Editable materials and dataset execution
+
+Version 0.2 replaces the old a-only form with EVMaterial and EVSettings.
+Run `./scripts/demo.sh run --dataset` from the repository root for the native
+five-metal demonstration and `./scripts/demo.sh verify --dataset` to check it.
+Read [USER_GUIDE.md](../docs/USER_GUIDE.md) for fields, outputs and QE setup.

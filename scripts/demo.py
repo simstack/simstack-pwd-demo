@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 parser = argparse.ArgumentParser()
 parser.add_argument('command', choices=['sources','init','build','up','bootstrap','run','verify','worker','credentials','status','down','test'])
+parser.add_argument('--dataset', action='store_true', help='Run the five-material native dataset example')
 parser.add_argument('--qe', action='store_true', help='Build/use the Quantum ESPRESSO runner')
 parser.add_argument('--port', type=int, default=18080, help='Local port for init (default: 18080)')
 args = parser.parse_args()
@@ -49,9 +50,9 @@ else:
     elif args.command == 'bootstrap':
         compose('exec','-T','server','/app/.venv/bin/python','/local/bootstrap.py')
     elif args.command == 'run':
-        compose('run','--rm','--no-deps','runner','/app/.venv/bin/python','/local/run_demo.py', *(['--qe'] if args.qe else []))
+        compose('run','--rm','--no-deps','runner','/app/.venv/bin/python','/local/run_demo.py', *(['--qe'] if args.qe else []), *(['--dataset'] if args.dataset else []))
     elif args.command == 'verify':
-        compose('exec','-T','server','/app/.venv/bin/python','/local/verify.py', *(['--qe'] if args.qe else []))
+        compose('exec','-T','server','/app/.venv/bin/python','/local/verify.py', *(['--qe'] if args.qe else []), *(['--dataset'] if args.dataset else []))
         compose('run','--rm','--no-deps','runner','/app/.venv/bin/python','/local/verify_runner.py')
     elif args.command == 'worker':
         compose('--profile','worker','up','-d','--no-build','worker')

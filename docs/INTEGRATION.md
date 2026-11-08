@@ -79,7 +79,22 @@ export roundtrips, dynamic DAG expansion, engine-specific checkpoint/retry
 migration, per-function distributed scheduling, semantic alignment or AI/ML
 components. Those capabilities should not be inferred from the examples.
 
-A next upstream contribution could package the generic adapter with typed ports
-and source/environment identities suitable for caching. Subsequent work could
+A next upstream contribution could generalize the typed demo contracts into
+reusable import interfaces and add source/environment identities suitable for caching. Subsequent work could
 map individual PWD functions to scheduler-visible SimStack tasks, add framework
 export/import roundtrip fixtures, then demonstrate HPC and AI/ML extensions.
+
+## Typed materials and dataset composition (v0.2)
+
+`EVMaterial` replaces the single exposed lattice parameter with material identity,
+element, initial fcc cell, UPF filename and starting magnetization. `EVSettings`
+defines the backend and numerical profile. `pwd_import_ev` binds those fields
+to PWD inputs; `pwd_fit_ev` returns typed per-atom fit parameters and files.
+
+`pwd_ev_dataset` accepts a real SimStack `DataSetSelection`, creates one case per
+selected EVMaterial, and returns a native DataSet joined by material_id. Failed
+rows retain their material and error when continuation is enabled. This is a
+sequential batch wrapper, not independently scheduled PWD functions. The five-
+material example uses ASE EMT; general QE batches require user-supplied UPFs.
+The current structure constructor explicitly supports fcc bulk cells. Arbitrary
+structure inputs still require an adapted PWD graph. See USER_GUIDE.md.

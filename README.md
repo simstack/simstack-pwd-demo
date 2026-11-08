@@ -43,15 +43,19 @@ UI submodule is not used; this demo pins its tested UI separately.
 ./scripts/demo.sh up
 ./scripts/demo.sh bootstrap
 ./scripts/demo.sh run
-./scripts/demo.sh verify
+./scripts/demo.sh run --dataset
+./scripts/demo.sh verify --dataset
 ./scripts/demo.sh credentials
 ./scripts/demo.sh worker
 ```
 
 Open **http://localhost:18080**. Sign in as `pwd-demo` using the password in
-`local-stack/demo-login.json`. Submit `pwd_arithmetic_demo` with x=1, y=2,
-factor=10, or `pwd_ev_demo` with a=4.05. Each number is entered as the value of
-its FloatData input. The catalogue defaults to the local worker.
+`local-stack/demo-login.json`. The catalogue favorites include `pwd_ev_case`, `pwd_ev_dataset` and the arithmetic
+example. Bootstrap creates **EV input: five fcc metals**. Submit `pwd_ev_dataset`,
+select its material rows, and use the `EMT quick demo` settings. For a single
+material, `pwd_ev_case` accepts an EVMaterial record and an EVSettings profile.
+See the [user guide](docs/USER_GUIDE.md) for the fields, five-element example and
+QE requirements. The arithmetic inputs remain FloatData values x=1, y=2, factor=10.
 
 `init` generates fresh credentials and refuses to overwrite an existing `.env`.
 For another local port, use `./scripts/demo.sh init --port 18081` **before**
@@ -74,8 +78,8 @@ After the basic setup:
 ```
 
 When switching from an existing worker, wait for its tasks to finish before
-replacing it with the QE-capable image. The resulting worker supports all three
-UI workflows, including `pwd_qe_demo` with a=4.05.
+replacing it with the QE-capable image. The resulting worker supports all
+UI workflows, including `pwd_qe_demo` with an EVMaterial record and numerical settings.
 
 QE runs a small primitive Al cell with 2×2×2 k-points and explicit demo cutoffs.
 These are interoperability examples, not converged reference calculations.
@@ -98,6 +102,7 @@ outputs and database volumes are not part of Git.
 
 ## How it works and what is verified
 
+- [User guide](docs/USER_GUIDE.md): material/profile fields, dataset selection and results.
 - [Implementation writeup](docs/INTEGRATION.md): architecture, PWD semantics,
   runtime requirements and the limits of the interoperability claim.
 - [Source pins](docs/SOURCE_PINS.md): exact Server, UI, PWD and Core revisions.

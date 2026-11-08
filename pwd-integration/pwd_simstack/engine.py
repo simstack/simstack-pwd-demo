@@ -3,6 +3,7 @@ import hashlib
 import importlib
 import json
 import os
+import signal
 from pathlib import Path
 import subprocess
 import sys
@@ -86,7 +87,7 @@ def execute(bundle, overrides=None):
             "bundle_sha256": hashes, "python": sys.version}
 
 
-def run_bundle(bundle, workdir, overrides=None, python=None, timeout=300):
+def run_bundle(bundle, workdir, overrides=None, python=None, timeout=300, environment=None):
     bundle, workdir = Path(bundle).resolve(), Path(workdir).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
     # Never reuse a fixed request/result path: even repeated runs have separate directories.
@@ -96,14 +97,34 @@ def run_bundle(bundle, workdir, overrides=None, python=None, timeout=300):
     request.write_text(json.dumps({"bundle": str(bundle), "overrides": overrides or {}}))
     result = run_dir / "result.json"
     env = dict(os.environ, MPLBACKEND="Agg")
+    env.update(environment or {})
     # Permit source checkout execution as well as wheel installations.
     env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1]) + os.pathsep + env.get("PYTHONPATH", "")
     try:
         with (run_dir / "execution.log").open("w") as log:
-            subprocess.run([python or sys.executable, "-m", "pwd_simstack.engine", str(request), str(result)],
-                           cwd=run_dir, env=env, stdout=log, stderr=subprocess.STDOUT,
-                           check=True, timeout=timeout)
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            process = subprocess.Popen(
+                [python or sys.executable, "-m", "pwd_simstack.engine", str(request), str(result)],
+                cwd=run_dir, env=env, stdout=log, stderr=subprocess.STDOUT,
+                start_new_session=os.name == "posix")
+            try:
+                code = process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                # Scientific executables (including MPI children) must not outlive
+                # an expired imported workflow on the supported POSIX runners.
+                try:
+                    if os.name == "posix":
+                        os.killpg(process.pid, signal.SIGKILL)
+                    else:
+                        process.kill()
+                except ProcessLookupError:
+                    pass
+                process.wait()
+                raise
+            if code:
+                raise subprocess.CalledProcessError(code, process.args)
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(f"PWD exceeded {timeout}s; inspect {run_dir / 'execution.log'}") from error
+    except subprocess.CalledProcessError as error:
         raise RuntimeError(f"PWD failed; inspect {run_dir / 'execution.log'}") from error
     report = json.loads(result.read_text())
     report["run_directory"] = str(run_dir)

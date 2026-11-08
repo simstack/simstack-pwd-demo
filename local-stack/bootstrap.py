@@ -21,6 +21,10 @@ import simstack.models.files as file_models
 import simstack.models.file_instance as file_instances
 import simstack.models.file_list as file_lists
 import pwd_simstack.nodes as nodes
+import pwd_simstack.models as ev_models
+import pwd_simstack.datasets as dataset_nodes
+import simstack.models.dataset as dataset_models
+import simstack.models.dataset_metadata as dataset_metadata
 
 
 async def main():
@@ -52,16 +56,31 @@ async def main():
     await models._create_models_from_module(file_models, "")
     await models._create_models_from_module(file_instances, "")
     await models._create_models_from_module(file_lists, "")
+    await models._create_models_from_module(dataset_metadata, "")
+    await models._create_models_from_module(dataset_models, "")
+    await models._create_models_from_module(ev_models, "")
     await context.refresh_mappings()
     catalogue = CreateNodeTable(db, project_root=Path("/demo/pwd-integration"))
     await catalogue._register_nodes_from_module(nodes, "")
+    await catalogue._register_nodes_from_module(dataset_nodes, "")
     for entry in await db.find(NodeModel):
-        if entry.function_mapping.startswith('pwd_simstack.nodes.'):
+        if entry.function_mapping.startswith(('pwd_simstack.nodes.', 'pwd_simstack.datasets.')):
             entry.default_parameters = Parameters(resource='local', force_rerun=True)
+            entry.favorite = entry.name in {"pwd_ev_case", "pwd_ev_dataset", "pwd_ev_example_materials", "pwd_arithmetic_demo"}
             await db.save(entry)
     await context.refresh_mappings()
-    for name in ["pwd_arithmetic_demo", "pwd_ev_demo"]:
+    for name in ["pwd_arithmetic_demo", "pwd_ev_case", "pwd_ev_dataset"]:
         assert context.node_mappings.get_by_name(name), f"Missing node {name}"
+    from simstack.models.dataset import DataSet
+    dataset = await db.find_one(DataSet, DataSet.field_name == dataset_nodes.INPUT_DATASET)
+    if dataset is None:
+        dataset = dataset_nodes.example_dataset()
+        await db.save(dataset)
+    for profile in [ev_models.EVSettings(), ev_models.EVSettings(profile_name="QE demo", backend="qe")]:
+        existing = await db.find_one(ev_models.EVSettings, ev_models.EVSettings.profile_name == profile.profile_name)
+        if existing is None:
+            await db.save(profile)
+    print("Seeded dataset:", dataset.field_name, str(dataset.id))
     print("Provisioned pwd-demo account, local API Runner and PWD node catalogue.")
     print("Login credentials are in /var/lib/simstack/demo-login.json inside Server.")
 

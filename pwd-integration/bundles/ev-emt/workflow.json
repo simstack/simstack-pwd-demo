@@ -1,1 +1,77 @@
-{"version":"0.1.0","nodes":[{"id":0,"type":"input","name":"a","value":4.05},{"id":1,"type":"input","name":"strain_lst","value":[0.94,0.97,1.0,1.03,1.06]},{"id":2,"type":"function","value":"workflow.energy_volume_curve"},{"id":3,"type":"output","name":"curve"}],"edges":[{"source":0,"sourcePort":null,"target":2,"targetPort":"a"},{"source":1,"sourcePort":null,"target":2,"targetPort":"strain_lst"},{"source":2,"sourcePort":null,"target":3,"targetPort":null}]}
+{
+  "version": "0.1.0",
+  "nodes": [
+    {
+      "id": 0,
+      "type": "input",
+      "name": "a",
+      "value": 4.05
+    },
+    {
+      "id": 1,
+      "type": "input",
+      "name": "strain_lst",
+      "value": [
+        0.94,
+        0.97,
+        1.0,
+        1.03,
+        1.06
+      ]
+    },
+    {
+      "id": 2,
+      "type": "function",
+      "value": "workflow.energy_volume_curve"
+    },
+    {
+      "id": 3,
+      "type": "output",
+      "name": "curve"
+    },
+    {
+      "id": 4,
+      "type": "input",
+      "name": "element",
+      "value": "Al"
+    },
+    {
+      "id": 5,
+      "type": "input",
+      "name": "cubic",
+      "value": true
+    }
+  ],
+  "edges": [
+    {
+      "source": 0,
+      "sourcePort": null,
+      "target": 2,
+      "targetPort": "a"
+    },
+    {
+      "source": 1,
+      "sourcePort": null,
+      "target": 2,
+      "targetPort": "strain_lst"
+    },
+    {
+      "source": 2,
+      "sourcePort": null,
+      "target": 3,
+      "targetPort": null
+    },
+    {
+      "source": 4,
+      "sourcePort": null,
+      "target": 2,
+      "targetPort": "element"
+    },
+    {
+      "source": 5,
+      "sourcePort": null,
+      "target": 2,
+      "targetPort": "cubic"
+    }
+  ]
+}

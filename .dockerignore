@@ -18,3 +18,5 @@ simstack-server/simstack-onboarding
 simstack-server/simstack-ui
 **/demo-login.json
 **/.cache
+local-stack/pseudopotentials/*.UPF
+local-stack/pseudopotentials/*.upf

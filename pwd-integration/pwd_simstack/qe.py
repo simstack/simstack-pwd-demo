@@ -1,18 +1,21 @@
-"""Prepare an extended copy of the original QE bundle; keep workflow.py unchanged."""
+"""Prepare the original QE graph with explicit runtime/scientific settings."""
 import json
 from pathlib import Path
 import shutil
 
 
-def prepare(source, destination, pseudo_dir):
+def prepare(source, destination, pseudo_dir, pseudopotentials=None,
+            ecutwfc=40, ecutrho=320, magnetization=0):
     source, destination, pseudo_dir = Path(source).resolve(), Path(destination).resolve(), Path(pseudo_dir).resolve()
     destination.mkdir(parents=True, exist_ok=False)
     for name in ("workflow.py", "environment.yml"):
         shutil.copy2(source / name, destination / name)
     graph = json.loads((source / "workflow.json").read_text())
-    # Absolute pseudopotential filenames work from every QE calculation directory.
+    # Keep short filenames and resolve them through ESPRESSO_PSEUDO in the child.
     for n in graph["nodes"]:
         if n.get("name") == "pseudopotentials":
+            if pseudopotentials is not None:
+                n["value"] = dict(pseudopotentials)
             for element, filename in n["value"].items():
                 path = pseudo_dir / filename
                 if not path.is_file():
@@ -22,7 +25,12 @@ def prepare(source, destination, pseudo_dir):
     # the prepared copy; no graph topology or calculation algorithm is changed.
     module = destination / "workflow.py"
     text = module.read_text().replace('"occupations": "smearing",',
-        '"occupations": "smearing",\n            "ecutwfc": 40,\n            "ecutrho": 320,')
+        f'"occupations": "smearing",\n            "ecutwfc": {ecutwfc!r},\n'
+        f'            "ecutrho": {ecutrho!r},\n'
+        f'            "nspin": {2 if magnetization else 1},\n'
+        f'            "starting_magnetization(1)": {magnetization!r},')
+    text = text.replace('name=element,\n        a=a,',
+                        'name=element,\n        crystalstructure="fcc",\n        a=a,')
     module.write_text(text)
     # Debian ships QE 6.7; accept its older XML schema while retaining the
     # upstream parser. QE XML etot is Hartree, whereas the upstream parser uses

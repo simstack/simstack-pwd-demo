@@ -8,8 +8,10 @@ COPY simstack-server/server ./server
 COPY simstack-server/scripts ./scripts
 # Explicitly use source layout: the checkout's wheel declaration uses src.server.
 ENV PYTHONPATH=/app:/demo/pwd-integration:/demo/python-workflow-definition/src
+COPY pwd-integration/pyproject.toml pwd-integration/uv.lock /demo/pwd-integration/
+RUN uv export --quiet --project /demo/pwd-integration --locked --no-dev --no-emit-project --format requirements-txt --output-file /tmp/pwd-requirements.txt && uv pip install --python /app/.venv/bin/python -r /tmp/pwd-requirements.txt
 COPY pwd-integration /demo/pwd-integration
 COPY python-workflow-definition /demo/python-workflow-definition
-RUN uv export --project /demo/pwd-integration --locked --no-dev --no-emit-project --format requirements-txt --output-file /tmp/pwd-requirements.txt && uv pip install --python /app/.venv/bin/python -r /tmp/pwd-requirements.txt /demo/pwd-integration
+RUN uv pip install --no-deps --python /app/.venv/bin/python /demo/pwd-integration
 RUN WORKDIR=/var/lib/simstack CONNECTION_STRING=mongodb://127.0.0.1:27017 SERVER_URL=http://localhost/api SECRET_KEY=build-only RUNNER_TOKEN_SECRET=build-only RESOURCE=server .venv/bin/python -c "from server.simstack_server import app; assert app"
 CMD ["/app/.venv/bin/uvicorn", "server.simstack_server:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

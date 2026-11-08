@@ -8,3 +8,5 @@
 .DS_Store
 *.bundle
 **/.cache/
+local-stack/pseudopotentials/*.UPF
+local-stack/pseudopotentials/*.upf

@@ -1,37 +1,52 @@
-"""Read-only service, catalogue, result and object checks; no secrets are printed."""
+"""Read-only checks of persisted scientific results and native datasets."""
 import asyncio
-import json
 import os
 import sys
 import urllib.request
+
+from simstack.core.context import context
 from server.db import get_user_by_email
 from server.engines import user_databases
+from simstack.models.dataset import DataSet
+from pwd_simstack.models import EVFit
 
 
 async def main():
-    for url in [os.environ['SIMSTACK_PUBLIC_URL'].replace('localhost', 'gateway') + suffix for suffix in ['/login','/api/health']]:
-        with urllib.request.urlopen(url) as response:
+    base = os.environ['SIMSTACK_PUBLIC_URL'].replace('localhost', 'gateway')
+    for suffix in ['/login', '/api/health']:
+        with urllib.request.urlopen(base + suffix) as response:
             assert response.status == 200
     db = await user_databases.get_database(await get_user_by_email('demo@example.org'))
-    tasks = await db.get_collection('node_registry').find({'name': {'$in':['pwd_arithmetic_demo','pwd_ev_demo','pwd_qe_demo']}, 'status':'completed'}).to_list(None)
-    print('Completed root tasks:', len(tasks))
-    for task in tasks:
-        print(task['name'], str(task['_id']))
-    expected = {'pwd_arithmetic_demo','pwd_ev_demo'}
+    context._initialized = True
+    context._db = db
+    await context.refresh_mappings()
+    tasks = await db.get_collection('node_registry').find({'status':'completed'}).to_list(None)
+    expected = {'pwd_arithmetic_demo', 'pwd_ev_demo'}
     if '--qe' in sys.argv:
         expected.add('pwd_qe_demo')
-    assert expected <= {t['name'] for t in tasks}
-    scaled = await db.get_collection('float_data').find_one({'field_name':'scaled_pwd_result','value':62.5})
-    assert scaled, 'Missing arithmetic extension result 62.5'
-    summaries = await db.get_collection('string_data').find({'field_name':'equation_of_state'}).to_list(None)
-    calculators = [json.loads(value['value'])['calculator'] for value in summaries]
-    assert any('EMT' in value for value in calculators)
+    if '--dataset' in sys.argv:
+        expected = {'pwd_ev_dataset'}
+    assert expected <= {task['name'] for task in tasks}
+    fits = await db.find(EVFit)
+    assert any(fit.backend == 'emt' and fit.status == 'completed' for fit in fits)
     if '--qe' in sys.argv:
-        assert any('Quantum ESPRESSO' in value for value in calculators)
-    assert await db.get_collection('file_stack').count_documents({}) >= (4 if '--qe' in sys.argv else 2)
-    for collection in ['float_data', 'string_data', 'file_stack']:
-        count = await db.get_collection(collection).count_documents({})
-        print(collection, count)
+        assert any(fit.backend == 'qe' and fit.status == 'completed' for fit in fits)
+    if '--dataset' in sys.argv:
+        datasets = await db.find(DataSet)
+        full = [dataset for dataset in datasets if dataset.metadata.field_name == 'pwd_ev_results'
+                and dataset.metadata.data.get('selected') == 5 and dataset.metadata.data.get('completed') == 5]
+        assert full, 'Missing successful five-material output dataset'
+        for dataset in full:
+            rows = dataset.sections['results'].data
+            assert set(rows) == {'Al-fcc','Cu-fcc','Ni-fcc','Ag-fcc','Au-fcc'}
+            for material_id, row in rows.items():
+                fit = await db.find_one(EVFit, EVFit.id == row['fit'])
+                assert fit.material_id == material_id and fit.status == 'completed'
+                assert fit.bulk_modulus_GPa > 0 and fit.equilibrium_volume_A3_per_atom > 0
+            print('Verified dataset:', str(dataset.id), dataset.metadata.data)
+    assert await db.get_collection('file_stack').count_documents({}) >= 4
+    print('Verified completed tasks:', sorted(expected))
+    print('Fit records:', len(fits))
 
 
 asyncio.run(main())

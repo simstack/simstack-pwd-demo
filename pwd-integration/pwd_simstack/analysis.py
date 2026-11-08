@@ -16,7 +16,7 @@ def fit_curve(curve, directory):
         raise ValueError("EOS points must be finite with distinct volumes")
     eos = EquationOfState(volumes, energies, eos="birchmurnaghan")
     v0, e0, modulus = eos.fit()
-    if not min(volumes) < v0 < max(volumes) or modulus <= 0:
+    if not np.isfinite([v0, e0, modulus]).all() or not min(volumes) < v0 < max(volumes) or modulus <= 0:
         raise ValueError("Fitted minimum is outside sampled volumes or modulus is non-positive")
     output = Path(directory)
     output.mkdir(parents=True, exist_ok=True)

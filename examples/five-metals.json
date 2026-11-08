@@ -1,0 +1,47 @@
+[
+  {
+    "material_id": "Al-fcc",
+    "element": "Al",
+    "crystal_structure": "fcc",
+    "lattice_a_A": 4.05,
+    "cubic": false,
+    "pseudopotential": "",
+    "initial_magnetization": 0.0
+  },
+  {
+    "material_id": "Cu-fcc",
+    "element": "Cu",
+    "crystal_structure": "fcc",
+    "lattice_a_A": 3.61,
+    "cubic": false,
+    "pseudopotential": "",
+    "initial_magnetization": 0.0
+  },
+  {
+    "material_id": "Ni-fcc",
+    "element": "Ni",
+    "crystal_structure": "fcc",
+    "lattice_a_A": 3.52,
+    "cubic": false,
+    "pseudopotential": "",
+    "initial_magnetization": 0.6
+  },
+  {
+    "material_id": "Ag-fcc",
+    "element": "Ag",
+    "crystal_structure": "fcc",
+    "lattice_a_A": 4.09,
+    "cubic": false,
+    "pseudopotential": "",
+    "initial_magnetization": 0.0
+  },
+  {
+    "material_id": "Au-fcc",
+    "element": "Au",
+    "crystal_structure": "fcc",
+    "lattice_a_A": 4.08,
+    "cubic": false,
+    "pseudopotential": "",
+    "initial_magnetization": 0.0
+  }
+]

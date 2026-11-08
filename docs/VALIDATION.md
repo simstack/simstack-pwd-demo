@@ -8,7 +8,7 @@ workspace. The temporary stack used port 18081 and independent Docker volumes.
 | Check | Result |
 |---|---|
 | Locked uv install in a new Python 3.12 environment | Passed |
-| Adapter tests from the independent checkout | 6 passed |
+| Adapter tests at v0.2 | 17 passed |
 | Compose configuration | Passed |
 | Server build and pinned-Core import smoke check | Passed |
 | Pinned UI production build | Passed |
@@ -26,11 +26,23 @@ lockfile exports. Its copied-bundle corrections and demonstration settings are
 listed in the detailed setup guide. No convergence study, HPC execution or
 originating-framework export roundtrip is claimed.
 
-The temporary validation stack is removed after the check, including its own
-test volumes, so a new installation can generate independent credentials.
-The original workspace's running stack is separate.
+The v0.2 local stack is retained on port 18081 for interactive use, with separate
+volumes and credentials from the original stack on port 18080.
 
 Source revisions and Python package resolutions are pinned. Base image tags
 and Debian system-package repositories are not a fully bit-reproducible build.
 CI configuration is included; no hosted CI run was performed for this local-only
 repository.
+
+## v0.2 material and dataset checks
+
+- Five-material EMT study: Al, Cu, Ni, Ag and Au completed, with summary CSV
+  and comparison plot.
+- Native dataset selection: all five completed; an Au/Cu subset preserved identity
+  and order. Al/unsupported Fe retained one completed and one failed row.
+- Typed single-material EMT and supplied Al QE routes completed.
+- Registered material/settings forms, compact result columns and authenticated
+  dataset API reads passed. Arithmetic regression returned 62.5.
+
+Five-material QE is not validated; it requires suitable user-supplied UPFs and
+convergence settings. Dataset cases run sequentially; structures are currently fcc.
