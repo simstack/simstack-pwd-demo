@@ -10,3 +10,8 @@
 **/.cache/
 local-stack/pseudopotentials/*.UPF
 local-stack/pseudopotentials/*.upf
+
+# Private SimStack sources: clone separately at the revisions in docs/SOURCE_PINS.md
+# (./scripts/demo.sh sources). Not submodules, so public clones work recursively.
+/simstack-server/
+/simstack-ui/

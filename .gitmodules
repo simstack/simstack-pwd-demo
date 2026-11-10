@@ -1,9 +1,3 @@
-[submodule "simstack-server"]
-	path = simstack-server
-	url = https://github.com/simstack/simstack-server.git
-[submodule "simstack-ui"]
-	path = simstack-ui
-	url = https://github.com/simstack/simstack-ui.git
 [submodule "python-workflow-definition"]
 	path = python-workflow-definition
 	url = https://github.com/pythonworkflow/python-workflow-definition.git

@@ -31,8 +31,21 @@ def compose(*command):
     run(options + list(command))
 
 
+# The SimStack sources are private: cloned at pinned revisions, not submodules,
+# so that public clones (e.g. the PMD Workflow Store) work recursively.
+PRIVATE_SOURCES = {
+    'simstack-server': ('https://github.com/simstack/simstack-server.git', '7d04176e13e033ef88cb629f986946b2b811f898'),
+    'simstack-ui': ('https://github.com/simstack/simstack-ui.git', 'b4f6959eccc6cea2eb438283d6e2458738a6708e'),
+}
+
 if args.command == 'sources':
-    run(['git','submodule','update','--init','--','simstack-server','simstack-ui','python-workflow-definition'])
+    run(['git','submodule','update','--init','--','python-workflow-definition'])
+    for name, (url, revision) in PRIVATE_SOURCES.items():
+        if not (ROOT/name/'.git').exists():
+            run(['git','clone','--quiet',url,name])
+        if subprocess.run(['git','-C',name,'cat-file','-e',revision+'^{commit}']).returncode:
+            run(['git','-C',name,'fetch','--quiet','origin',revision])
+        run(['git','-C',name,'checkout','--quiet',revision])
 elif args.command == 'init':
     run([sys.executable,'local-stack/init_env.py','--port',args.port])
 elif args.command == 'test':

@@ -17,22 +17,37 @@ tasks. This version does not schedule each PWD function independently on HPC.
 
 ## Requirements
 
-- Git and access to the pinned upstream GitHub repositories.
+- Git, and read access to the private repositories `simstack/simstack-server` and
+  `simstack/simstack-ui` on GitHub (ask the SimStack team).
 - uv with Python 3.12 available or permission to download it.
 - Docker Desktop or Docker Engine with Compose v2.
 - A free local port (18080 by default).
 
 ## Get the pinned sources
 
-From the root of a clone of this repository:
+The public Python Workflow Definition is a submodule. The SimStack server and
+UI are private and therefore **not** submodules; clone them into this
+repository's root at the revisions in [docs/SOURCE_PINS.md](docs/SOURCE_PINS.md).
+Both folders are listed in `.gitignore`. From the root of a clone:
 
 ```sh
-git submodule update --init -- simstack-server simstack-ui python-workflow-definition
+./scripts/demo.sh sources
 ```
 
-Only these three top-level checkouts are needed. Do not use `--remote`:
-that would replace the tested source revisions. The server's own older nested
-UI submodule is not used; this demo pins its tested UI separately.
+This initialises the PWD submodule and clones `simstack-server` and
+`simstack-ui` (needs access) at the pinned revisions. By hand:
+
+```sh
+git submodule update --init -- python-workflow-definition
+git clone https://github.com/simstack/simstack-server.git simstack-server
+git -C simstack-server checkout 7d04176e13e033ef88cb629f986946b2b811f898
+git clone https://github.com/simstack/simstack-ui.git simstack-ui
+git -C simstack-ui checkout b4f6959eccc6cea2eb438283d6e2458738a6708e
+```
+
+Do not use `--remote` or other revisions: that would replace the tested
+sources. The server's own nested UI submodule is not used; this demo pins its
+tested UI separately.
 
 ## Quick start: arithmetic and lightweight EV
 
