@@ -1,0 +1,31 @@
+{
+    "workflow_environment": "SimStack",
+    "title": "SimStack II and the Python Workflow Definition: importing and extending PWD workflows",
+    "authors": [
+        "Jörg Schaarschmidt <joerg.schaarschmidt@kit.edu>"
+    ],
+    "description": "Imports workflows in the Python Workflow Definition (PWD) format, as exported by AiiDA, jobflow or pyiron, into SimStack II without reimplementation. Each PWD function runs as its own SimStack task in a pre-built conda environment, and the outputs feed native SimStack steps. Examples: the upstream PWD arithmetic workflow extended by a native scaling step, and the upstream Quantum ESPRESSO energy-volume workflow extended by a Birch-Murnaghan fit, interactive charts and a materials dataset study. Includes a local Docker stack (SimStack II server, UI, runner).",
+    "release": "0.3.0",
+    "keywords": [
+        "Python Workflow Definition",
+        "PWD",
+        "SimStack",
+        "workflow interoperability",
+        "Quantum ESPRESSO",
+        "equation of state",
+        "bulk modulus",
+        "ASE"
+    ],
+    "categories": [
+        "atomistics"
+    ],
+    "steps/codes": [
+        "step1, import a PWD workflow graph as nested SimStack tasks (pwd_workflow, pwd_function)",
+        "step2, energy-volume samples from the imported PWD workflow",
+        "step3, Birch-Murnaghan equation-of-state fit and interactive chart",
+        "step4, comparison across a dataset of materials",
+        "code1, SimStack II",
+        "code2, Quantum ESPRESSO",
+        "code3, ASE"
+    ]
+}

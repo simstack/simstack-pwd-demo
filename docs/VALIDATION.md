@@ -78,3 +78,19 @@ renders in the task's Results section (5 materials, toggleable series, export).
 Re-ran the local adapter suite in its uv-managed environment: **27 passed**.
 The commit diff passed `git diff --check`. Live Docker runs listed above were
 recorded by the previous session and were not repeated in this review.
+
+### Converged QE check (9 November 2026)
+
+`pwd_ev_expanded`, submitted from the UI and run by the worker: Al, primitive cell,
+QE 7.5 (conda-forge), Al.pbe-n-kjpaw_psl.1.0.0.UPF, k 14×14×14, ecutwfc 45 Ry,
+ecutrho 360 Ry, smearing 0.02 Ry, volume ratios 0.90–1.10. 9 PWD function tasks,
+wall time about 75 s.
+
+| | V₀ (Å³/atom) | B₀ (GPa) |
+|---|---|---|
+| This run (PWD graph in SimStack + native Birch–Murnaghan fit) | 16.47 | 77.1 |
+| WIEN2k PBE reference (Delta test, via ASE `dcdft`) | 16.48 | 78.1 |
+| Experiment (same source) | 16.27 | 77.1 |
+
+The five-metal EMT values also match the EMT column of the ASE Delta-values
+tutorial (e.g. Al 15.93 Å³/atom, Cu 11.57 Å³/atom), so the EOS fit is consistent.
