@@ -4,8 +4,9 @@
     "authors": [
         "Jörg Schaarschmidt <joerg.schaarschmidt@kit.edu>"
     ],
-    "description": "Imports workflows in the Python Workflow Definition (PWD) format, as exported by AiiDA, jobflow or pyiron, into SimStack II without reimplementation. Each PWD function runs as its own SimStack task in a pre-built conda environment, and the outputs feed native SimStack steps. Examples: the upstream PWD arithmetic workflow extended by a native scaling step, and the upstream Quantum ESPRESSO energy-volume workflow extended by a Birch-Murnaghan fit, interactive charts and a materials dataset study. Includes a local Docker stack (SimStack II server, UI, runner).",
-    "release": "0.3.1",
+    "description": "Imports workflows in the Python Workflow Definition (PWD) format, as exported by AiiDA, jobflow or pyiron, into SimStack II without reimplementing them, and extends them with native SimStack steps. In expanded mode each PWD function runs as its own SimStack task, optionally in its own conda environment. Examples: the upstream PWD arithmetic workflow with a native scaling step, and energy-volume workflows (ASE EMT and the upstream Quantum ESPRESSO workflow) with a Birch-Murnaghan fit, interactive charts and a five-metal dataset study. The adapter and examples run standalone with Git and uv; the full demo is a local Docker stack that needs the SimStack II server and UI sources, which are not public yet.",
+    "release": "0.4.0",
+    "license": "MIT",
     "keywords": [
         "Python Workflow Definition",
         "PWD",
@@ -25,7 +26,8 @@
         "step3, Birch-Murnaghan equation-of-state fit and interactive chart",
         "step4, comparison across a dataset of materials",
         "code1, SimStack II",
-        "code2, Quantum ESPRESSO",
-        "code3, ASE"
+        "code2, Python Workflow Definition",
+        "code3, Quantum ESPRESSO",
+        "code4, ASE"
     ]
 }

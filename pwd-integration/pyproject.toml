@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "simstack-pwd-demo"
-version = "0.3.1"
+version = "0.4.0"
 description = "Import Python Workflow Definition (PWD) workflows into SimStack II"
 readme = "README.md"
 license = "MIT"

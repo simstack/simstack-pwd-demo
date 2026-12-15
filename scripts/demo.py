@@ -39,7 +39,12 @@ PRIVATE_SOURCES = {
 }
 
 if args.command == 'sources':
-    run(['git','submodule','update','--init','--','python-workflow-definition'])
+    # A downloaded archive (e.g. from the PMD Workflow Store) has no .git but
+    # already contains the PWD submodule's files.
+    if (ROOT/'.git').exists():
+        run(['git','submodule','update','--init','--','python-workflow-definition'])
+    elif not (ROOT/'python-workflow-definition/example_workflows').is_dir():
+        sys.exit('python-workflow-definition is missing; clone with --recurse-submodules')
     for name, (url, revision) in PRIVATE_SOURCES.items():
         if not (ROOT/name/'.git').exists():
             run(['git','clone','--quiet',url,name])
