@@ -9,3 +9,8 @@ http://localhost:{$SIMSTACK_PORT:18080} {
         reverse_proxy ui:3000
     }
 }
+
+# The UI, API and signed file URLs all use "localhost"; send 127.0.0.1 there.
+http://127.0.0.1:{$SIMSTACK_PORT:18080} {
+    redir http://localhost:{$SIMSTACK_PORT:18080}{uri}
+}

@@ -31,8 +31,8 @@ def compose(*command):
     run(options + list(command))
 
 
-# The SimStack sources are private: cloned at pinned revisions, not submodules,
-# so that public clones (e.g. the PMD Workflow Store) work recursively.
+# The SimStack server and UI are not public yet: cloned at pinned revisions, not
+# submodules, so that public clones (e.g. the PMD Workflow Store) work recursively.
 PRIVATE_SOURCES = {
     'simstack-server': ('https://github.com/simstack/simstack-server.git', '7d04176e13e033ef88cb629f986946b2b811f898'),
     'simstack-ui': ('https://github.com/simstack/simstack-ui.git', 'b4f6959eccc6cea2eb438283d6e2458738a6708e'),
@@ -74,7 +74,10 @@ else:
         compose('exec','-T','server','/app/.venv/bin/python','/local/verify.py', *(['--qe'] if args.qe else []), *(['--dataset'] if args.dataset else []))
         compose('run','--rm','--no-deps','runner','/app/.venv/bin/python','/local/verify_runner.py')
     elif args.command == 'worker':
-        compose('--profile','worker','up','-d','--no-build','worker')
+        # --force-recreate: the adapter is bind-mounted, so an unchanged service
+        # definition would otherwise leave the running worker (and its imported
+        # modules) untouched.
+        compose('--profile','worker','up','-d','--no-build','--force-recreate','worker')
     elif args.command == 'credentials':
         compose('cp','server:/var/lib/simstack/demo-login.json','local-stack/demo-login.json')
         (ROOT/'local-stack/demo-login.json').chmod(0o600)

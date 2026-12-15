@@ -10,7 +10,7 @@ from simstack.models.dataset_metadata import DataSetMetadata
 
 from pwd_simstack.contracts import example_materials
 from pwd_simstack.models import EVMaterial, EVSettings, EVFit
-from pwd_simstack.nodes import pwd_ev_case, _field
+from pwd_simstack.nodes import pwd_ev_expanded, _field, _named
 from pwd_simstack.charts import comparison_chart
 
 INPUT_DATASET = "EV input: five fcc metals"
@@ -37,6 +37,9 @@ def pwd_ev_example_materials(**kwargs) -> DataSet:
 async def pwd_ev_dataset(selection: DataSetSelection, settings: EVSettings, **kwargs) -> SimstackResult:
     """Run the imported EV workflow and EOS fit for each selected material.
 
+    Each material runs the same expanded import as pwd_ev_expanded: one child
+    task per PWD function, then the native fit.
+
     A completed dataset task can contain failed rows when continue_on_error is true.
 
     SimstackResult:
@@ -59,9 +62,9 @@ async def pwd_ev_dataset(selection: DataSetSelection, settings: EVSettings, **kw
     failures, charted = 0, []
     for material in materials:
         try:
-            result = pwd_ev_case(material, settings, **kwargs)
+            result = await pwd_ev_expanded(material, settings, **_named(kwargs, material.material_id))
             fit = _field(result, "fit")
-            rows.add_row({"material": material, "curve": result.curve, "fit": fit}, name=material.material_id)
+            rows.add_row({"material": material, "curve": _field(result, "curve"), "fit": fit}, name=material.material_id)
             charted.append((material.material_id, fit, _field(result, "chart")))
         except Exception as error:
             if not settings.continue_on_error:

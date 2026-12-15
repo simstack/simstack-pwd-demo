@@ -1,41 +1,59 @@
 # SimStack II / Python Workflow Definition demo
 
-A reproducible local demonstration of importing a Python Workflow Definition
-(PWD) workflow into SimStack II and extending it with native workflow steps.
-
-Three examples are included:
+A reproducible local demonstration of importing Python Workflow Definition
+(PWD) workflows into SimStack II and extending them with native SimStack steps.
 
 | Workflow | Imported computation | Added SimStack step |
 |---|---|---|
 | Arithmetic | Original upstream product/division → sum → square | Scale 6.25 by 10 to produce 62.5 |
-| Portable energy–volume | Aluminium using ASE EMT (not DFT) | Birch–Murnaghan fit, plot and EOS JSON |
+| Portable energy–volume | fcc metals with ASE EMT (not DFT) | Birch–Murnaghan fit, plot and EOS JSON |
 | Quantum ESPRESSO energy–volume | Upstream relaxation and five strained SCF calculations | Same EOS analysis and file publication |
 
-The imported PWD graph executes inside one SimStack child task. Its functions
-are traced in the report; native extensions are separate, visible SimStack
-tasks. This version does not schedule each PWD function independently on HPC.
+In **single-task mode** the whole PWD graph runs inside one SimStack task; in
+**expanded mode** each PWD function becomes its own SimStack task, optionally in
+its own conda environment ([docs/EXPANDED.md](docs/EXPANDED.md)). Native
+extensions are always separate tasks. Everything runs on the local Docker
+stack; HPC execution is not part of this demo.
 
-## Requirements
+[Trying it without SimStack](#try-it-without-simstack) needs only Git and uv;
+the full demo also needs Docker and access to the SimStack server and UI.
 
-- Git, and read access to the private repositories `simstack/simstack-server` and
-  `simstack/simstack-ui` on GitHub (ask the SimStack team).
-- uv with Python 3.12 available or permission to download it.
+## Try it without SimStack
+
+The adapter runs the PWD workflows on its own, without the SimStack server, UI
+or Docker. You need Git and [uv](https://docs.astral.sh/uv/); uv downloads
+Python 3.12 if it isn't installed.
+
+```sh
+git clone --recurse-submodules https://github.com/simstack/simstack-pwd-demo.git
+cd simstack-pwd-demo
+./scripts/demo.sh test
+uv run --project pwd-integration --locked pwd-demo arithmetic
+uv run --project pwd-integration --locked pwd-demo ev
+uv run --project pwd-integration --locked pwd-demo ev-dataset
+```
+
+`arithmetic` runs the upstream example plus the scaling step (62.5); `ev` and
+`ev-dataset` run the EMT energy–volume workflow and EOS fit for Al and for five
+fcc metals. Results go to `results/`; for custom inputs see the
+[user guide](docs/USER_GUIDE.md#run-without-simstack). The QE backend
+(`--backend qe`) also needs `pw.x` and `mpirun`.
+
+## Requirements for the full demo
+
+- Git, and read access to the SimStack server and UI repositories
+  (`simstack/simstack-server` and `simstack/simstack-ui` on GitHub). They are
+  not public yet; ask the SimStack team for access.
+- uv, as for *Try it without SimStack*.
 - Docker Desktop or Docker Engine with Compose v2.
 - A free local port (18080 by default).
 
 ## Get the pinned sources
 
-The public Python Workflow Definition is a submodule. The SimStack server and
-UI are private and therefore **not** submodules; clone them into this
-repository's root at the revisions in [docs/SOURCE_PINS.md](docs/SOURCE_PINS.md).
-Both folders are listed in `.gitignore`. From the root of a clone:
-
-```sh
-./scripts/demo.sh sources
-```
-
-This initialises the PWD submodule and clones `simstack-server` and
-`simstack-ui` (needs access) at the pinned revisions. By hand:
+The SimStack server and UI are not public yet and therefore **not**
+submodules. `./scripts/demo.sh sources` initialises the PWD submodule and clones
+both (needs access) into this repository's root at the revisions in
+[docs/SOURCE_PINS.md](docs/SOURCE_PINS.md); both folders are git-ignored. By hand:
 
 ```sh
 git submodule update --init -- python-workflow-definition
@@ -45,11 +63,9 @@ git clone https://github.com/simstack/simstack-ui.git simstack-ui
 git -C simstack-ui checkout b4f6959eccc6cea2eb438283d6e2458738a6708e
 ```
 
-Do not use `--remote` or other revisions: that would replace the tested
-sources. The server's own nested UI submodule is not used; this demo pins its
-tested UI separately.
+Do not use `--remote` or other revisions: that would replace the tested sources.
 
-## Quick start: arithmetic and lightweight EV
+## Quick start: arithmetic and EMT examples
 
 ```sh
 ./scripts/demo.sh init
@@ -64,26 +80,21 @@ tested UI separately.
 ./scripts/demo.sh worker
 ```
 
-Open **http://localhost:18080**. Sign in as `pwd-demo` using the password in
-`local-stack/demo-login.json`. The catalogue favorites include `pwd_ev_case`, `pwd_ev_dataset` and the arithmetic
-example. Bootstrap creates **EV input: five fcc metals**. Submit `pwd_ev_dataset`,
-select its material rows, and use the `EMT quick demo` settings. For a single
-material, `pwd_ev_case` accepts an EVMaterial record and an EVSettings profile.
-See the [user guide](docs/USER_GUIDE.md) for the fields, five-element example and
-QE requirements. The arithmetic inputs remain FloatData values x=1, y=2, factor=10.
+`run` executes the examples once; `worker` starts a long-running Runner for
+jobs submitted in the UI. Open **http://localhost:18080**,
+sign in as `pwd-demo` with the password in `local-stack/demo-login.json`, submit
+`pwd_ev_dataset`, select rows of **EV input: five fcc metals** and use the
+`EMT quick demo` profile. The [user guide](docs/USER_GUIDE.md) describes all
+workflows, inputs and results.
 
-`init` generates fresh credentials and refuses to overwrite an existing `.env`.
-For another local port, use `./scripts/demo.sh init --port 18081` **before**
-building. The UI image embeds that URL when built. Only Caddy's loopback port
-is published; databases, object storage and the API have no host ports.
-
-The wrapper runs Python in `pwd-integration/.venv`, managed by uv using the
-committed lockfile. It does not install packages into system Python. Containers
-have their own `/app/.venv` and use the server's pinned Core dependency.
+`init` generates fresh credentials and refuses to overwrite an existing
+`local-stack/.env`. For another port, run `./scripts/demo.sh init --port 18081`
+**before** building: the UI image embeds the URL. The wrapper uses the uv-managed
+`pwd-integration/.venv` and installs nothing into system Python.
 
 ## Add the original Quantum ESPRESSO example
 
-After the basic setup:
+After the quick start:
 
 ```sh
 ./scripts/demo.sh build --qe
@@ -92,28 +103,25 @@ After the basic setup:
 ./scripts/demo.sh worker --qe
 ```
 
-When switching from an existing worker, wait for its tasks to finish before
-replacing it with the QE-capable image. The resulting worker supports all
-UI workflows, including `pwd_qe_demo` with an EVMaterial record and numerical settings.
+The QE image extends the default one; its worker runs all nodes. `run --qe`
+uses unconverged demonstration settings. The corrections made in a prepared copy
+of the upstream bundle are listed in
+[local-stack/README.md](local-stack/README.md#quantum-espresso-notes).
 
-QE runs a small primitive Al cell with 2×2×2 k-points and explicit demo cutoffs.
-These are interoperability examples, not converged reference calculations.
-[The detailed guide](local-stack/README.md#quantum-espresso-route) records input,
-XML-schema and energy-unit corrections made in a prepared copy of the upstream
-bundle. The upstream checkout is not modified.
-
-## Expanded mode: one SimStack task per PWD function
+## Expanded mode
 
 ```sh
-./scripts/demo.sh build --envs     # runner image with micromamba + bundle environments
+./scripts/demo.sh build --envs
+./scripts/demo.sh up
 ./scripts/demo.sh bootstrap
 ./scripts/demo.sh worker --envs
 ```
 
-Submit `pwd_arithmetic_expanded` or `pwd_ev_expanded`: the imported PWD graph
-appears as a nested `pwd_workflow` task with one `pwd_function` child per PWD
-function (the five strained QE calculations run concurrently), each executed in
-its pre-built conda environment. `pwd_workflow` imports any other bundle. See
+`build --envs` also builds the Runner image with the bundles' conda
+environments. Then submit `pwd_arithmetic_expanded` or
+`pwd_ev_expanded` in the UI, or import another bundle with `pwd_workflow`.
+Expanded nodes also run on the default worker, in the Runner's own interpreter;
+the envs image adds a conda environment per PWD function. See
 [docs/EXPANDED.md](docs/EXPANDED.md).
 
 ## Operate the stack
@@ -123,34 +131,36 @@ its pre-built conda environment. `pwd_workflow` imports any other bundle. See
 ./scripts/demo.sh down
 ```
 
-`down` preserves named volumes. Source updates, container rebuilds and database
-resetting are separate operations. This repository defaults to Compose project
-`simstack-pwd-demo`; the earlier development stack `simstack-pwd-local` is separate.
-Do not start both on the same port. Credential files, environments, calculation
-outputs and database volumes are not part of Git.
+`down` keeps the named Docker volumes (Compose project `simstack-pwd-demo`), so
+data and credentials survive a restart. Do not start or replace a worker while a
+`run` or other tasks are in progress: one-shot runs and the worker share claim
+receipts in the `runner-work` volume, and a starting worker re-claims them all.
 
-## How it works and what is verified
+## Security
 
-- [User guide](docs/USER_GUIDE.md): material/profile fields, dataset selection and results.
-- [Implementation writeup](docs/INTEGRATION.md): architecture, PWD semantics,
-  runtime requirements and the limits of the interoperability claim.
-- [Source pins](docs/SOURCE_PINS.md): exact Server, UI, PWD and Core revisions.
-- [Validation](docs/VALIDATION.md): reproducibility checks for this repository.
-- [Detailed manual commands](local-stack/README.md): provisioning and QE notes.
-- [Adapter code](pwd-integration/pwd_simstack) and [tests](pwd-integration/tests).
+- PWD bundles run as ordinary Python code under the Runner account. Separate
+  processes prevent module-name collisions but are not a sandbox: import only
+  trusted bundles.
+- Only the Caddy gateway is published, bound to 127.0.0.1. Databases, object
+  storage and the API have no host ports.
+- `init` generates the credentials. Credential files, environments, calculation
+  outputs and database volumes are not part of Git.
 
-This is a local demo repository. Its baked-in catalogue provisioning avoids
-requiring a hosted workflow repository. A production deployment should publish
-versioned workflows through SimStack's repository-registration and API Runner
-preparation mechanism.
+## Documentation
 
+- [User guide](docs/USER_GUIDE.md): workflows, inputs and results.
+- [Integration](docs/INTEGRATION.md): architecture and limits of the claim.
+- [Expanded mode](docs/EXPANDED.md): one SimStack task per PWD function.
+- [Local stack](local-stack/README.md): Runner images, manual commands, QE notes.
+- [Source pins](docs/SOURCE_PINS.md), [validation record](docs/VALIDATION.md),
+  [adapter code](pwd-integration/pwd_simstack) and [tests](pwd-integration/tests).
 
-## Attribution
+## Citation and license
 
 PWD: Janssen et al., *A python workflow definition for computational materials
 design*, **Digital Discovery** 4 (2025), 3149–3161,
 [DOI:10.1039/D5DD00231A](https://doi.org/10.1039/D5DD00231A).
-The paper is in Digital Discovery, not Scientific Reports.
 
-New adapter/demo code is provided under [BSD-3-Clause](LICENSE). Upstream
-submodules retain their respective licenses; see [NOTICE](NOTICE).
+The adapter and demo code is provided under the [MIT License](LICENSE)
+(Copyright Karlsruhe Institute of Technology), like SimStack itself. The
+upstream PWD examples and parser are BSD-3-Clause; see [NOTICE](NOTICE).

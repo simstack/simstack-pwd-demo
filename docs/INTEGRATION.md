@@ -2,106 +2,98 @@
 
 ## Scope
 
-The concrete claim supported by the demo is: **SimStack can import an exported
-PWD static workflow and compose its outputs with native SimStack processing.**
-PWD carries a JSON graph, importable Python functions, and dependency metadata.
-It does not carry an AiiDA daemon, jobflow database or all originating-framework
-execution state. Framework-specific functions still require their dependencies
-and services on the execution resource.
+The claim supported by this demo is: **SimStack can import an exported PWD
+static workflow, run it as SimStack tasks, and compose its outputs with native
+SimStack processing.** The arithmetic example is the bundle that the upstream
+notebooks export and import with AiiDA, jobflow and pyiron, used unmodified.
+
+PWD carries a JSON graph, importable Python functions and dependency metadata,
+not the execution state of the originating framework (e.g. an AiiDA daemon or a
+jobflow database). Framework-specific functions still need their dependencies,
+services and external binaries on the execution resource.
 
 ## Execution path
 
 ```text
 PWD graph + Python module + prepared environment
                      |
-              SimStack import node
-              - validates static DAG
+              SimStack import
+              - validates the static DAG
               - applies named input overrides
-              - executes original functions in a child process
+              - single-task mode: runs the whole graph in one child process
+              - expanded mode: one SimStack task per PWD function
               - records outputs, timings and source hashes
                      |
               native SimStack extension
               - arithmetic scaling, or
-              - EOS fit and plot/JSON generation
+              - EOS fit, plot, JSON and chart
                      |
               API persistence + signed S3 transfers
                      |
               SimStack task/results UI
 ```
 
-`engine.py` routes whole return values for null source ports and dictionary
-items for named source ports. It supports zero-argument functions and multiple
-named outputs. Cycles, dangling edges, duplicate ports/names and unknown input
-overrides are rejected. A separate process and run directory prevent two
-bundles named `workflow.py` from colliding. Python subprocess execution is not
-a security sandbox; these demos execute trusted bundles.
+## Graph semantics
 
-A generic `pwd_import_bundle` SimStack node accepts a StringData JSON request
-containing `bundle`, optional `inputs`, optional `python` interpreter path and
-`timeout`. This can select a previously prepared uv environment. Automatic
-Conda-to-uv conversion is not implemented; dependencies and external binaries
-are prepared explicitly.
+`engine.py` validates PWD 0.1.0 graphs and rejects cycles, dangling edges,
+invalid edge directions, duplicate node IDs, input/output names or target ports,
+and unknown input overrides. A null source port passes the whole return value, a
+named port a dictionary item. Function failures become failed SimStack tasks.
 
-## Composition examples
+## Single-task mode
 
-Arithmetic consumes the original upstream functions and graph without changes.
-The native scaling node consumes its `result` port. The portable EV example
-is a distinct ASE EMT bundle, clearly labelled as such. The QE example uses
-the upstream graph and supplied pseudopotential, with explicit compatibility
-fixes in a generated copy, then feeds numerical curves to the same EOS node.
-The detailed setup guide lists each fix and the demo calculation parameters.
+`engine.py` runs the whole graph in a separate Python process with its own run
+directory, so two bundles that both name their module `workflow.py` cannot
+collide. The function timings appear in the persisted report. The generic
+`pwd_import_bundle` node takes a StringData JSON request:
 
-In the original route, each PWD graph is one SimStack task (expanded mode, below and in EXPANDED.md, maps each function node to a task). Its internal timings are retained
-in the persisted report, while import/analysis steps form visible native child
-tasks. Expanding PWD functions into independently scheduled native tasks is a
-future adapter mode, not a feature demonstrated here.
+```json
+{"bundle":"/path/to/trusted/bundle", "inputs":{"x":3,"y":2}, "timeout":300}
+```
+
+An optional `python` field selects the interpreter of a prepared environment
+(default: the Runner's own interpreter).
+
+Reports record the input overrides, outputs, function timings, Python version
+and SHA-256 hashes of the bundle files. Demo nodes always rerun (`force_rerun`),
+so edited bundles never return stale results.
+
+## Expanded mode
+
+Expanded mode (one task per PWD function, optional conda environment per
+call) is described in [EXPANDED.md](EXPANDED.md). Neither mode creates
+environments; dependencies and external binaries are prepared in advance.
+
+## Typed materials and datasets
+
+`execution.py` binds the typed records `EVMaterial` and `EVSettings` to the PWD
+input names of the EMT and QE bundles; fields and the dataset workflow are
+described in the [user guide](USER_GUIDE.md).
 
 ## Local infrastructure
 
-Caddy routes `/api/*` to FastAPI, `/simstack-files/*` to SeaweedFS with signed
-paths intact, and remaining requests to Next.js. Only Caddy is published on a
-loopback port. MongoDB is a replica set on a private network. Server receives
-Mongo/S3 credentials; Runner receives only a resource-bound API token.
+The Docker stack (gateway, server, UI, MongoDB, SeaweedFS, Runner) is described
+in [local-stack/README.md](../local-stack/README.md#layout).
 
-Runner shares Caddy's network namespace, so signed public `localhost` object
-URLs resolve to the proxy inside Docker. API requests address `server:8000`.
-Neither API nor file-transfer traffic needs to leave Docker for the host.
-
-Local bootstrap creates a private demo account and uses the normal Server token
-issuer. It registers the baked-in nodes directly and sets the default resource
-to `local`. Production workflow publication should use normal versioned Git
-repository registration and preparation instead.
+Bootstrap creates a local demo account, issues the Runner token through the
+server's normal token issuer, registers the baked-in nodes directly and makes
+`local` the default resource. It is not an implementation of remote
+workflow-store discovery. A production deployment should publish the adapter
+and bundles as a versioned Git workflow repository and use the server's
+repository registration and API Runner preparation.
 
 ## Limits and next steps
 
-This demo does not implement workflow-store discovery, originating-framework
-export roundtrips, dynamic DAG expansion, engine-specific checkpoint/retry
-migration, per-function distributed scheduling, semantic alignment or AI/ML
-components. Those capabilities should not be inferred from the examples.
+Not implemented or demonstrated here, and not to be inferred from the examples:
 
-A next upstream contribution could generalize the typed demo contracts into
-reusable import interfaces and add source/environment identities suitable for caching. Subsequent work could
-map individual PWD functions to scheduler-visible SimStack tasks, add framework
-export/import roundtrip fixtures, then demonstrate HPC and AI/ML extensions.
+- workflow-store discovery and originating-framework export/import roundtrips;
+- dynamic DAG expansion and engine-specific checkpoint, retry or migration;
+- execution on HPC or distributed resources (all tasks run on the local Docker stack);
+- automatic environment creation or Conda-to-uv translation;
+- general structure inputs, semantic alignment and AI/ML extensions.
 
-## Typed materials and dataset composition (v0.2)
-
-`EVMaterial` replaces the single exposed lattice parameter with material identity,
-element, initial fcc cell, UPF filename and starting magnetization. `EVSettings`
-defines the backend and numerical profile. `pwd_import_ev` binds those fields
-to PWD inputs; `pwd_fit_ev` returns typed per-atom fit parameters and files.
-
-`pwd_ev_dataset` accepts a real SimStack `DataSetSelection`, creates one case per
-selected EVMaterial, and returns a native DataSet joined by material_id. Failed
-rows retain their material and error when continuation is enabled. This is a
-sequential batch wrapper, not independently scheduled PWD functions. The five-
-material example uses ASE EMT; general QE batches require user-supplied UPFs.
-The current structure constructor explicitly supports fcc bulk cells. Arbitrary
-structure inputs still require an adapted PWD graph. See USER_GUIDE.md.
-
-## Expanded mode (v0.3)
-
-`pwd_workflow` expands a PWD graph into nested SimStack tasks: one `pwd_function`
-child per function node. Independent nodes are issued concurrently and each call
-runs in a named, pre-built micromamba environment. This matches how the upstream
-AiiDA/jobflow/pyiron importers map PWD nodes to native units. See EXPANDED.md.
+A real community workflow would be exported with its framework's PWD exporter,
+published with its module and environment as a versioned workflow repository,
+and registered with a typed wrapper like the examples here; reusable typed
+import interfaces, cache-friendly source and environment identities, roundtrip
+fixtures, and HPC and AI/ML extensions are possible next steps.

@@ -1,114 +1,122 @@
-# Useful EV workflows: a material, a profile, or a whole dataset
+# User guide: running the workflows in SimStack
 
-## What you can change
+Setup is described in the [README](../README.md#quick-start-arithmetic-and-emt-examples).
 
-The EV workflow now accepts `EVMaterial` and `EVSettings` instead of one opaque
-`FloatData` value called `a`. SimStack creates forms for both registered models.
+## Workflows in the catalogue
 
-| Material input | Meaning |
+The main nodes registered by bootstrap; ★ marks catalogue favorites.
+
+| Node | Inputs | Mode |
+|---|---|---|
+| ★ `pwd_arithmetic_demo` | FloatData `x`=1, `y`=2, `factor`=10 | single task, then native scaling (62.5) |
+| ★ `pwd_arithmetic_expanded` | same | expanded, then native scaling (62.5) |
+| ★ `pwd_ev_case` (also as `pwd_ev_demo`) | EVMaterial, EVSettings | single task, then native EOS fit |
+| `pwd_qe_demo` | EVMaterial, EVSettings (backend forced to `qe`) | single task, then native EOS fit |
+| ★ `pwd_ev_expanded` | EVMaterial, EVSettings | expanded, then native EOS fit |
+| ★ `pwd_ev_dataset` | dataset selection of EVMaterial rows, EVSettings | one `pwd_ev_expanded` per material |
+| ★ `pwd_ev_example_materials` | none | creates another editable five-metal input dataset |
+| ★ `pwd_workflow` | PWDWorkflow (bundle, environment, input overrides) | expanded import of any bundle |
+| `pwd_import_bundle` | StringData JSON request | single-task import of any bundle |
+
+The modes are explained in [INTEGRATION.md](INTEGRATION.md) and
+[EXPANDED.md](EXPANDED.md); worker images in
+[local-stack/README.md](../local-stack/README.md#runner-images).
+
+## Material input (EVMaterial)
+
+| Field | Meaning |
 |---|---|
-| material_id | Stable identity for input/output dataset joins |
+| material_id | Stable identity for joining input and output dataset rows |
 | element | Chemical symbol, for example Cu |
-| lattice_a_A | Starting fcc lattice constant in angstroms |
-| cubic | Primitive one-atom cell or conventional four-atom cell |
-| pseudopotential | QE UPF filename inside the profile's pseudo_directory |
-| initial_magnetization | QE starting fraction; nonzero enables spin polarization |
+| lattice_a_A | Starting fcc lattice constant in Å |
+| cubic | One-atom primitive cell (false) or four-atom conventional cell (true) |
+| pseudopotential | QE only: UPF filename inside the profile's `pseudo_directory` |
+| initial_magnetization | QE only: starting fraction; nonzero enables spin polarization |
 
-The present example explicitly constructs **fcc bulk structures**. It does not
-accept arbitrary structures or switch crystal phases. Changing `a` changes the
-starting cell, rather than directly specifying the final equilibrium volume.
+Only **fcc bulk structures** are constructed. `lattice_a_A` sets the starting
+cell, not the final equilibrium volume.
 
-| Profile input | Effect |
+## Settings profile (EVSettings)
+
+| Field | Effect |
 |---|---|
-| backend | `emt` for the quick demonstration, `qe` for Quantum ESPRESSO |
+| backend | `emt` for the quick ASE EMT demo, `qe` for Quantum ESPRESSO |
 | volume_factors | Increasing positive volume ratios around the starting cell (EMT) or relaxed cell (QE) |
-| k_mesh | QE electronic k-point mesh |
+| k_mesh | QE k-point mesh: exactly three positive integers |
 | smearing_Ry | QE smearing width |
-| ecutwfc_Ry, ecutrho_Ry | Explicit QE plane-wave and density cutoffs |
-| pseudo_directory | Directory containing the selected QE pseudopotentials |
-| timeout_seconds | Limit for each imported material workflow |
-| continue_on_error | Keep failed material rows or stop the dataset workflow |
+| ecutwfc_Ry, ecutrho_Ry | QE plane-wave and density cutoffs |
+| pseudo_directory | Directory containing the selected UPF files |
+| timeout_seconds | Time limit for the whole imported workflow (single-task nodes) or for each PWD function (expanded nodes) |
+| continue_on_error | Keep failed material rows (true) or stop the dataset workflow |
 
-The form starts with volume ratios `[0.90, 0.95, 1.00, 1.05, 1.10]` and
-a k-point mesh `[3, 3, 3]`. The mesh has exactly three positive integer
-components; rows cannot be added, removed or reordered. Values remain editable
-for convergence checks. These mesh defaults are demonstration settings.
+Bootstrap stores the profiles `EMT quick demo` and `QE demo`. The defaults
+(volume ratios 0.90–1.10, k-mesh 3×3×3, cutoffs 40/320 Ry) are demonstration
+settings, not converged values. EMT supports Al, Cu, Ni, Ag, Au, Pd and Pt,
+ignores QE settings and accepts 4–41 volume ratios around the starting cell. The
+QE graph relaxes the cell first and then needs exactly five volume ratios.
 
-EMT ignores QE-specific settings, including magnetization. It samples the initial
-fcc cell directly. The imported QE graph first relaxes the cell and then samples
-five volumes. EMT accepts 4–41 sample points; the upstream static QE graph requires
-exactly five. Preparing different numbers of QE points requires changing its graph.
+## Run a dataset study
 
-## Run in SimStack
+Bootstrap creates **EV input: five fcc metals** with Al, Cu, Ni, Ag and Au. Its
+starting lattice constants are illustrative, not reference data.
 
-Bootstrap creates **EV input: five fcc metals** with Al, Cu, Ni, Ag and Au. The
-starting lattice guesses are illustrative, not converged reference data.
+1. Sign in and choose `pwd_ev_dataset` in Submit.
+2. In `selection`, choose dataset type `pwd_ev_materials`, then **EV input: five
+   fcc metals**, section `materials`, and all or some rows.
+3. Choose the `EMT quick demo` profile or edit the settings form, select the
+   `local` resource and submit.
+4. Open the output dataset **EV results (emt)**. Each row holds the input
+   material, its curve and fit, keyed by `material_id`.
 
-1. Open the new stack and sign in using its generated local credentials.
-2. Choose `pwd_ev_dataset` in Submit (it is marked as a favorite).
-3. In `selection`, choose dataset type `pwd_ev_materials`, then **EV input: five fcc metals**, section `materials`, and
-   the rows you want. You can select all five or a subset.
-4. Use the `EMT quick demo` profile or edit the EVSettings form. Select the
-   local resource and submit.
-5. Open the output **EV results (emt)** dataset. Each row retains the input
-   material, its curve and fit, joined by `material_id`.
+Materials run one after another, each as a `pwd_ev_expanded` subtree named
+after its `material_id` (four tasks per EMT material, twelve per QE material).
 
-For one material, submit `pwd_ev_case` and fill its material and settings forms.
-For another independent editable input dataset, run `pwd_ev_example_materials`.
-The original arithmetic example remains available.
+With `continue_on_error`, a completed dataset task can contain failed rows:
+check the metadata counts and each row's `EVFit.status` and `error`. Failed rows
+keep their input material and can be selected again.
 
-The dataset workflow runs cases **sequentially**. Each case has an imported PWD
-child and a native EOS-fit child. Concurrency is not automatic. With continuation
-enabled, a completed dataset task can include failed rows. Check its metadata
-counts and each `EVFit.status`/`error`. The input material remains in failed rows,
-so selected output rows can be used as input for another attempt.
+## Results
 
-## Results you can reuse
+- `EVCurve`: cell volumes and energies, atom count and the full PWD report.
+- `EVFit`: equilibrium volume (Å³/atom), minimum energy (eV/atom), bulk modulus
+  (GPa), profile provenance and status.
+- Files from the fit task: `evcurve.png`, `eos.json`, `curve.json` and a
+  per-atom `curve.csv`.
+- Interactive charts: each fit stores an E(V) chart (samples and fit); the
+  dataset task stores a comparison chart of all completed materials.
 
-- `EVCurve`: cell-basis volumes and energies, atom count and full PWD report.
-- `EVFit`: equilibrium volume in Å³/atom, fitted energy in eV/atom, bulk modulus
-  in GPa, profile provenance and status.
-- The fit task publishes a PNG, EOS JSON, curve/report JSON and a per-atom CSV.
+The fit fails if the minimum lies outside the sampled interval or the bulk
+modulus is not finite and positive; then widen or shift the sampling range.
+Absolute energies of different elements or pseudopotentials are not directly
+comparable, and EMT results are not DFT predictions.
 
-The EOS fit checks that the fitted minimum lies inside the sampled interval and
-that its modulus is finite and positive. A poor initial lattice guess or sampling
-range can fail that check. Widen or relocate the sampling range for that material.
-Absolute energies of different elements/pseudopotentials need reference calculations
-before physical energy comparisons. EMT outputs are not DFT reference predictions.
+## Run without SimStack
 
-## Run from source without platform services
+The standalone CLI accepts the same records:
 
 ```sh
-uv sync --project pwd-integration --locked --python 3.12
 uv run --project pwd-integration --locked pwd-demo ev --element Cu --a 3.61
 uv run --project pwd-integration --locked pwd-demo ev-dataset \
   --materials examples/five-metals.json --settings-file examples/emt-settings.json
 ```
 
-Each study creates a unique output directory with `study.json`, `summary.csv`
-and `comparison.png`. Each overlay curve is shifted to its own sampled minimum.
-Edit the JSON records/profile to run a different study. CLI study commands return
-nonzero when any row fails, while preserving the failed rows and other results.
+Each study writes `study.json`, `summary.csv` and `comparison.png` (curves
+shifted to their own minimum) to a new directory under `results/`. The CLI exits
+nonzero if any row fails, but keeps all results.
 
 ## Quantum ESPRESSO
 
-The same typed material/profile binding runs the imported upstream QE graph.
-The prepared copy now receives the selected element, initial cell, volume ratios,
-k-mesh, smearing, cutoffs and starting magnetization. The Al pseudopotential has
-an upstream default. **Other elements require your own matching UPF files**.
+The same records drive the imported upstream QE graph. Only Al has a
+pseudopotential supplied upstream; **other elements need your own matching UPF
+files**.
 
-1. Build the QE image and run a QE-capable worker.
-2. Put your selected UPFs in `local-stack/pseudopotentials/`. They are excluded
-   from Git and image builds and are read through the existing local mount.
+1. Start a QE-capable worker (see [Runner images](../local-stack/README.md#runner-images)).
+2. Put the UPF files in `local-stack/pseudopotentials/` (ignored by Git).
 3. Set each material's `pseudopotential` filename and use
-   `pseudo_directory=/local/pseudopotentials` in its profile.
-4. Choose backend `qe`, review material-appropriate numerical/magnetic settings,
-   and run a single case or selected dataset rows.
+   `pseudo_directory=/local/pseudopotentials` in the profile.
+4. Choose backend `qe`, review the numerical and magnetic settings for your
+   materials, and run a single case or selected dataset rows.
 
-Only the supplied Al QE route is tested end-to-end here. The five-material
-end-to-end test uses EMT. Missing UPFs fail visibly for that material. A matching
-file name alone does not establish pseudopotential suitability or convergence.
-Different material groups can be selected with separate settings profiles.
-
-The prepared-copy compatibility adjustments (old QE XML and Hartree conversion)
-remain documented in the detailed local-stack guide. Source PWD files stay intact.
+A missing UPF fails that material visibly; a matching file name does not make a
+pseudopotential suitable or the settings converged. Only the supplied Al case
+has been run with QE here ([VALIDATION.md](VALIDATION.md)).

@@ -1,11 +1,14 @@
+The adapter and demo code in this repository is licensed under the MIT License
+(Copyright 2026 Karlsruhe Institute of Technology); see LICENSE.
+
 This demo uses pinned, separately licensed upstream repositories:
-- SimStack Server: https://github.com/simstack/simstack-server
-- SimStack UI: https://github.com/simstack/simstack-ui
+- SimStack Server: https://github.com/simstack/simstack-server (not public yet)
+- SimStack UI: https://github.com/simstack/simstack-ui (not public yet)
 - Python Workflow Definition: https://github.com/pythonworkflow/python-workflow-definition
 
 PWD's arithmetic and Quantum ESPRESSO examples and parser are upstream BSD-3-Clause
 works (Copyright 2025 Jan Janssen). They are referenced through the PWD submodule.
 Prepared QE copies preserve upstream files and their upstream license remains
-applicable. This repository's README documents the runtime modifications.
+applicable. local-stack/README.md documents the runtime modifications.
 The supplied pseudopotential remains subject to its own upstream notices.
 No license grant here replaces a third-party license.
